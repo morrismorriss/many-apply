@@ -10,7 +10,7 @@ import * as todoist from "../src/lib/todoist";
 
 vi.mock("../src/lib/todoist", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/lib/todoist")>();
-  return { ...actual, getToken: vi.fn(), tasksForPlanning: vi.fn() };
+  return { ...actual, getToken: vi.fn(), tasksForPlanning: vi.fn(), completeTasks: vi.fn() };
 });
 
 describe("grant import history", () => {
@@ -157,6 +157,50 @@ describe("planning tasks", () => {
     const after = useStore.getState().data!.grants.find((x) => x.folder === g.folder)!;
     expect(after.fm.todoist_task_ids).toContain("task-1");
     expect(todoist.tasksForPlanning).toHaveBeenCalled();
+    vi.clearAllMocks();
+  });
+});
+
+describe("submitted tasks", () => {
+  it("completes linked Todoist tasks when a grant is submitted", async () => {
+    await useStore.getState().openDemo(true);
+    await useStore.getState().updateSettings((s) => ({
+      ...s,
+      todoist: { ...s.todoist, enabled: true },
+    }));
+    vi.mocked(todoist.getToken).mockResolvedValue("token");
+    vi.mocked(todoist.completeTasks).mockResolvedValue({ completedIds: ["task-1", "task-2"], failedIds: [] });
+    const g = await useStore.getState().addGrant({ title: "Submit with Todoist tasks", client: "me" });
+    await useStore.getState().updateGrant(g.folder, (x) => ({
+      ...x,
+      fm: { ...x.fm, todoist_task_ids: ["task-1", "task-2"] },
+    }));
+
+    await useStore.getState().setStatus(g.folder, "submitted");
+    await useStore.getState().setStatus(g.folder, "submitted");
+
+    expect(todoist.completeTasks).toHaveBeenCalledTimes(1);
+    expect(todoist.completeTasks).toHaveBeenCalledWith("token", ["task-1", "task-2"]);
+    vi.clearAllMocks();
+  });
+
+  it("keeps failed Todoist tasks linked for a later retry", async () => {
+    await useStore.getState().openDemo(true);
+    await useStore.getState().updateSettings((s) => ({
+      ...s,
+      todoist: { ...s.todoist, enabled: true },
+    }));
+    vi.mocked(todoist.getToken).mockResolvedValue("token");
+    vi.mocked(todoist.completeTasks).mockResolvedValue({ completedIds: ["task-1"], failedIds: ["task-2"] });
+    const g = await useStore.getState().addGrant({ title: "Retry Todoist completion", client: "me" });
+    await useStore.getState().updateGrant(g.folder, (x) => ({
+      ...x,
+      fm: { ...x.fm, todoist_task_ids: ["task-1", "task-2"] },
+    }));
+
+    await useStore.getState().setStatus(g.folder, "submitted");
+
+    expect(useStore.getState().data!.grants.find((x) => x.folder === g.folder)!.fm.todoist_task_ids).toEqual(["task-2"]);
     vi.clearAllMocks();
   });
 });
