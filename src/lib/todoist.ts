@@ -48,6 +48,21 @@ export async function testToken(token: string): Promise<number> {
   return (await listProjects(token)).length;
 }
 
+/** Mark all tasks linked to a grant complete, reporting individual failures so they can be retried. */
+export async function completeTasks(
+  token: string,
+  taskIds: string[],
+): Promise<{ completedIds: string[]; failedIds: string[] }> {
+  const ids = [...new Set(taskIds)];
+  const results = await Promise.allSettled(
+    ids.map((id) => call<void>(token, `/tasks/${encodeURIComponent(id)}/close`, { method: "POST" })),
+  );
+  return {
+    completedIds: ids.filter((_, i) => results[i].status === "fulfilled"),
+    failedIds: ids.filter((_, i) => results[i].status === "rejected"),
+  };
+}
+
 async function createTask(token: string, task: { content: string; due_date: string; description?: string; project_id?: string }) {
   const body: Record<string, string> = { content: task.content, due_date: task.due_date };
   if (task.description) body.description = task.description;

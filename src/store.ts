@@ -357,6 +357,20 @@ export const useStore = create<State>((set, get) => {
       const g = g0.fm.status === status ? g0 : await get().updateGrant(folder, (g) => ({ ...g, fm: withStatus(g.fm, status) }));
       if (!g) return;
       if (status === "planning" && !wasPlanning && g.fm.todoist_task_ids.length === 0) await get().createPlanningTasks(g.folder);
+      if (status === "submitted" && g0.fm.status !== "submitted" && g.fm.todoist_task_ids.length) {
+        await withTodoist(async (token) => {
+          const { completedIds, failedIds } = await todoist.completeTasks(token, g.fm.todoist_task_ids);
+          if (failedIds.length) {
+            await get().updateGrant(g.folder, (x) => ({
+              ...x,
+              fm: { ...x.fm, todoist_task_ids: x.fm.todoist_task_ids.filter((id) => !completedIds.includes(id)) },
+            }));
+            get().toast(`Completed ${completedIds.length} of ${completedIds.length + failedIds.length} Todoist tasks; ${failedIds.length} couldn't be completed.`, "warn");
+          } else if (completedIds.length) {
+            get().toast(`Completed ${completedIds.length} Todoist task${completedIds.length === 1 ? "" : "s"}`);
+          }
+        });
+      }
     },
 
     async createPlanningTasks(folder, explicit = false) {
