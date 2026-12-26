@@ -1,5 +1,6 @@
 import { ACTIVE_STATUSES, DONE_STATUSES, isFor, type Funder, type Grant, type Status } from "./model";
-import { addDays, daysBetween, daysUntil, fromISO, toISO } from "./util";
+import { renewals } from "./series";
+import { addDays, daysBetween, daysUntil, fmtDate, fromISO, toISO } from "./util";
 
 export function winRate(grants: Grant[]): number | null {
   const awarded = grants.filter((g) => g.fm.status === "awarded").length;
@@ -39,14 +40,18 @@ export function dashboardNumbers(grants: Grant[], today = new Date()) {
 }
 
 export interface Attention {
-  kind: "due" | "stale" | "decision" | "report" | "noreports";
+  kind: "due" | "renew" | "stale" | "decision" | "report" | "noreports";
   grant: Grant;
   text: string;
   reportIndex?: number;
   days?: number;
 }
 
-export function needsAttention(grants: Grant[], today = new Date()): Attention[] {
+export function needsAttention(
+  grants: Grant[],
+  today = new Date(),
+  opts: { renewalWindowDays?: number } = {},
+): Attention[] {
   const out: Attention[] = [];
   const now = today.getTime();
   for (const g of grants) {
@@ -75,7 +80,17 @@ export function needsAttention(grants: Grant[], today = new Date()): Attention[]
       out.push({ kind: "noreports", grant: g, text: "Got your reporting dates? Add them here." });
     }
   }
-  const order: Attention["kind"][] = ["due", "report", "decision", "stale", "noreports"];
+  const windowDays = opts.renewalWindowDays ?? 120;
+  for (const r of renewals(grants, today)) {
+    if (r.days > windowDays) continue;
+    out.push({
+      kind: "renew",
+      grant: r.latest,
+      days: r.days,
+      text: `Annual deadline expected ${fmtDate(r.nextDeadline, { year: true })} — verify it, then start the next application`,
+    });
+  }
+  const order: Attention["kind"][] = ["due", "renew", "report", "decision", "stale", "noreports"];
   return out.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || (a.days ?? 0) - (b.days ?? 0));
 }
 
@@ -89,14 +104,21 @@ export function statusCounts(grants: Grant[]): Record<Status, number> {
 
 export interface CalEvent {
   date: string;
-  kind: "deadline" | "submitted" | "decision" | "report";
+  kind: "deadline" | "submitted" | "decision" | "report" | "next_deadline";
   title: string;
   grant: Grant;
   reportIndex?: number;
   done?: boolean;
+  /** A note shown with the event, and written into the .ics file. */
+  description?: string;
+  /** A date the app worked out from an earlier cycle, not one the funder confirmed. */
+  projected?: boolean;
 }
 
-export function calendarEvents(grants: Grant[]): CalEvent[] {
+export function calendarEvents(
+  grants: Grant[],
+  opts: { today?: Date; projectRecurring?: boolean } = {},
+): CalEvent[] {
   const out: CalEvent[] = [];
   for (const g of grants) {
     const f = g.fm;
@@ -107,6 +129,19 @@ export function calendarEvents(grants: Grant[]): CalEvent[] {
     f.reports.forEach((r, i) => {
       if (r.due) out.push({ date: r.due, kind: "report", title: `${r.title}: ${f.title}`, grant: g, reportIndex: i, done: !!r.submitted_on });
     });
+  }
+  if (opts.projectRecurring !== false) {
+    for (const r of renewals(grants, opts.today ?? new Date())) {
+      const when = fmtDate(r.nextDeadline, { year: true });
+      out.push({
+        date: r.nextDeadline,
+        kind: "next_deadline",
+        title: `Expected deadline: ${r.latest.fm.title}`,
+        grant: r.latest,
+        projected: true,
+        description: `Expected around ${when}, based on the previous cycle. Verify it on the funder's page before applying.${r.latest.fm.url ? ` ${r.latest.fm.url}` : ""}`,
+      });
+    }
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -159,6 +194,7 @@ export function toICS(events: CalEvent[], name = "Many Apply"): string {
       `CATEGORIES:${e.kind}`,
     );
     if (e.grant.fm.url) lines.push(fold(`URL:${icsEscape(e.grant.fm.url)}`));
+    if (e.description) lines.push(fold(`DESCRIPTION:${icsEscape(e.description)}`));
     lines.push("END:VEVENT");
   }
   lines.push("END:VCALENDAR");

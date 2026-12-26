@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Bar } from "react-chartjs-2";
 import { useGrants, useLookups, useStore } from "../store";
 import { dashboardNumbers, needsAttention, statusCounts, type Attention } from "../lib/stats";
+import { renewals } from "../lib/series";
 import { STATUSES, STATUS_LABEL } from "../lib/model";
 import { addDays, daysBetween, daysUntil, displayText, fmtDate, fmtMoney, fromISO, MONTH_NAMES, relDays, toISO } from "../lib/util";
 import { cssVar, dataColor, themeChartOptions } from "../lib/charts";
@@ -11,6 +12,7 @@ import { documentOwner, expiryState } from "../lib/documents";
 
 const ATT_ICON: Record<Attention["kind"], [string, string]> = {
   due: ["!", "var(--danger)"],
+  renew: ["↻", "var(--accent)"],
   stale: ["✎", "var(--warn)"],
   decision: ["?", "var(--ev-decision)"],
   report: ["▤", "var(--ev-report)"],
@@ -24,7 +26,7 @@ export function Dashboard() {
   const { funderName } = useLookups();
   const [adding, setAdding] = useState(false);
   const n = dashboardNumbers(grants);
-  const att = needsAttention(grants);
+  const att = needsAttention(grants, new Date(), { renewalWindowDays: settings.renewals.windowDays });
   const clientFilter = useStore((s) => s.clientFilter);
   const allDocs = useStore((s) => s.data!.documents);
   const docAtt = allDocs.filter((d) => (!clientFilter || documentOwner(d) === clientFilter) && ["expired", "soon"].includes(expiryState(d)));
@@ -162,7 +164,7 @@ function Timeline() {
   const today = new Date();
   const start = toISO(today);
   const end = toISO(addDays(today, 90));
-  type P = { date: string; color: string; title: string; folder: string; status?: string };
+  type P = { date: string; color: string; title: string; folder: string; status?: string; projected?: boolean };
   const pts: P[] = [];
   for (const g of grants) {
     if (g.fm.deadline && g.fm.deadline >= start && g.fm.deadline <= end && !["awarded", "declined", "withdrawn"].includes(g.fm.status))
@@ -170,6 +172,16 @@ function Timeline() {
     for (const r of g.fm.reports)
       if (!r.submitted_on && r.due >= start && r.due <= end)
         pts.push({ date: r.due, color: "var(--ev-report)", title: `${r.title}: ${g.fm.title} · ${fmtDate(r.due)}`, folder: g.folder });
+  }
+  for (const r of renewals(grants, today)) {
+    if (r.nextDeadline < start || r.nextDeadline > end) continue;
+    pts.push({
+      date: r.nextDeadline,
+      color: "var(--accent)",
+      title: `Expected deadline: ${r.latest.fm.title} · ${fmtDate(r.nextDeadline)} — verify it on the funder's page`,
+      folder: r.latest.folder,
+      projected: true,
+    });
   }
   // Stack dots that land close together.
   pts.sort((a, b) => a.date.localeCompare(b.date));
@@ -204,7 +216,7 @@ function Timeline() {
       {placed.map((p, i) => (
         <div
           key={i}
-          className="dot"
+          className={`dot${p.projected ? " projected" : ""}`}
           title={p.title}
           style={{ left: `${Math.max(0.8, Math.min(99.2, p.x))}%`, top: 56 - p.lane * 17, ["--c" as string]: p.color }}
           onClick={() => open({ kind: "grant", id: p.folder })}

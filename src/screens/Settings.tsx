@@ -112,6 +112,32 @@ export function SettingsScreen({ initialTab = "settings" }: { initialTab?: "sett
         <p className="muted small">If your vault is in iCloud or Dropbox, you can subscribe to that file from Google or Apple Calendar.</p>
       </Section>
 
+      <Section title="Annual renewals">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={s.renewals.showProjectedDeadlines}
+            onChange={(e) => set((x) => ({ ...x, renewals: { ...x.renewals, showProjectedDeadlines: e.target.checked } }))}
+          />
+          Show projected next deadlines in the calendar and .ics file
+        </label>
+        <label className="field" style={{ maxWidth: 240 }}>
+          Remind me before the projected deadline
+          <select
+            className="select"
+            value={s.renewals.windowDays}
+            onChange={(e) => set((x) => ({ ...x, renewals: { ...x.renewals, windowDays: Number(e.target.value) } }))}
+          >
+            {[30, 60, 90, 120, 180, 365].map((n) => (
+              <option key={n} value={n}>{n} days</option>
+            ))}
+          </select>
+        </label>
+        <p className="muted small">
+          Set an opportunity to “Every year” in its drawer. Its next deadline is estimated from the last cycle, so check the funder's page before applying.
+        </p>
+      </Section>
+
       <Section title="Backup">
         <p className="soft small" style={{ marginTop: 0 }}>Zips the whole vault (minus the trash) to a place you choose.</p>
         <button

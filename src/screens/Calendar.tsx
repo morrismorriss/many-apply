@@ -10,12 +10,14 @@ const KIND_LABEL: Record<CalEvent["kind"], string> = {
   submitted: "Submitted",
   decision: "Expected decision",
   report: "Report due",
+  next_deadline: "Expected deadline",
 };
 
 function evColor(e: CalEvent) {
   if (e.kind === "report") return "var(--ev-report)";
   if (e.kind === "decision") return "var(--ev-decision)";
   if (e.kind === "submitted") return "var(--st-submitted)";
+  if (e.kind === "next_deadline") return "var(--accent)";
   return statusColor(e.grant.fm.status);
 }
 
@@ -23,20 +25,27 @@ export function CalendarScreen() {
   const grants = useGrants();
   const open = useStore((s) => s.openDrawer);
   const toast = useStore((s) => s.toast);
-  const keepIcs = useStore((s) => s.data!.settings.keepIcsUpdated);
+  const settings = useStore((s) => s.data!.settings);
+  const keepIcs = settings.keepIcsUpdated;
   const [view, setView] = useState<"month" | "agenda">("month");
   const [cursor, setCursor] = useState(() => {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
   });
-  const [kinds, setKinds] = useState<Record<CalEvent["kind"], boolean>>({ deadline: true, submitted: true, decision: true, report: true });
+  const [kinds, setKinds] = useState<Record<CalEvent["kind"], boolean>>({
+    deadline: true,
+    submitted: true,
+    decision: true,
+    report: true,
+    next_deadline: settings.renewals.showProjectedDeadlines,
+  });
   const events = calendarEvents(grants).filter((e) => kinds[e.kind]);
   const byDate = new Map<string, CalEvent[]>();
   for (const e of events) byDate.set(e.date, [...(byDate.get(e.date) ?? []), e]);
   const today = toISO(new Date());
 
   const exportIcs = async () => {
-    const p = await saveFile("many-apply.ics", toICS(calendarEvents(grants)), "text/calendar");
+    const p = await saveFile("many-apply.ics", toICS(events), "text/calendar");
     if (p) toast("Calendar exported. Import or subscribe to it in Google or Apple Calendar.");
   };
 
@@ -77,7 +86,7 @@ export function CalendarScreen() {
         {(Object.keys(KIND_LABEL) as CalEvent["kind"][]).map((k) => (
           <label key={k} className="check small">
             <input type="checkbox" checked={kinds[k]} onChange={(e) => setKinds({ ...kinds, [k]: e.target.checked })} />
-            <span className="label" style={{ ["--c" as string]: k === "report" ? "var(--ev-report)" : k === "decision" ? "var(--ev-decision)" : k === "submitted" ? "var(--st-submitted)" : "var(--st-planning)" }}>
+            <span className="label" style={{ ["--c" as string]: k === "report" ? "var(--ev-report)" : k === "decision" ? "var(--ev-decision)" : k === "submitted" ? "var(--st-submitted)" : k === "next_deadline" ? "var(--accent)" : "var(--st-planning)" }}>
               {KIND_LABEL[k]}
             </span>
           </label>
@@ -103,9 +112,9 @@ export function CalendarScreen() {
                 {evs.slice(0, 4).map((e, i) => (
                   <span
                     key={i}
-                    className={`ev${e.done && e.kind !== "submitted" ? " done" : ""}`}
+                    className={`ev${e.done && e.kind !== "submitted" ? " done" : ""}${e.projected ? " expected" : ""}`}
                     style={{ ["--c" as string]: evColor(e) }}
-                    title={`${KIND_LABEL[e.kind]}: ${e.grant.fm.title}`}
+                    title={`${KIND_LABEL[e.kind]}: ${e.grant.fm.title}${e.description ? ` — ${e.description}` : ""}`}
                     onClick={() => open({ kind: "grant", id: e.grant.folder })}
                   >
                     {e.kind === "report" ? e.grant.fm.reports[e.reportIndex!]?.title + ": " : e.kind === "deadline" ? "" : KIND_LABEL[e.kind] + ": "}
@@ -143,9 +152,12 @@ function Agenda({ events }: { events: CalEvent[] }) {
                 <span className="label" style={{ ["--c" as string]: evColor(e), minWidth: 120, textAlign: "center" }}>
                   {e.kind === "report" ? e.grant.fm.reports[e.reportIndex!]?.title : KIND_LABEL[e.kind]}
                 </span>
-                <span className={e.done && e.kind !== "submitted" ? "muted" : ""} style={{ textDecoration: e.done && e.kind !== "submitted" ? "line-through" : undefined }}>
-                  {e.grant.fm.title}
-                </span>
+                <div className="grow" style={{ minWidth: 0 }}>
+                  <div className={e.done && e.kind !== "submitted" ? "muted" : ""} style={{ textDecoration: e.done && e.kind !== "submitted" ? "line-through" : undefined }}>
+                    {e.grant.fm.title}
+                  </div>
+                  {e.description && <div className="muted small">{e.description}</div>}
+                </div>
                 <ClientLabels fm={e.grant.fm} />
               </div>
             ))}
