@@ -40,13 +40,13 @@ export function Drawer({ target }: { target: DrawerTarget }) {
         </button>
       </div>
       <div className="drawer-body">
-        {target.kind === "grant" && <GrantDrawer key={target.id} folder={target.id} />}
-        {target.kind === "funder" && <FunderDrawer key={target.id} slug={target.id} />}
-        {target.kind === "client" && <ClientDrawer key={target.id} slug={target.id} />}
-        {target.kind === "donor" && <DonorDrawer key={target.id} slug={target.id} />}
-        {target.kind === "library" && <LibraryDrawer key={target.id} path={target.id} />}
-        {target.kind === "sample" && <SampleDrawer key={target.id} path={target.id} />}
-        {target.kind === "document" && <DocumentDrawer key={target.id} path={target.id} />}
+        {target.kind === "grant" && <GrantDrawer folder={target.id} />}
+        {target.kind === "funder" && <FunderDrawer slug={target.id} />}
+        {target.kind === "client" && <ClientDrawer slug={target.id} />}
+        {target.kind === "donor" && <DonorDrawer slug={target.id} />}
+        {target.kind === "library" && <LibraryDrawer path={target.id} />}
+        {target.kind === "sample" && <SampleDrawer path={target.id} />}
+        {target.kind === "document" && <DocumentDrawer path={target.id} />}
       </div>
     </aside>
   );

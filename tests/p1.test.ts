@@ -204,3 +204,47 @@ describe("submitted tasks", () => {
     vi.clearAllMocks();
   });
 });
+
+describe("grant date edits", () => {
+  it("does not duplicate a grant when two edits use the old folder", async () => {
+    await useStore.getState().openDemo(true);
+    const g = await useStore.getState().addGrant({
+      title: "Deadline edit regression",
+      funder: "pittsburgh-foundation",
+      deadline: "2027-02-01",
+      client: "me",
+    });
+
+    const first = useStore.getState().updateGrant(g.folder, (x) => ({ ...x, fm: { ...x.fm, deadline: "2027-03-01" } }));
+    const second = useStore.getState().updateGrant(g.folder, (x) => ({ ...x, fm: { ...x.fm, deadline: "2027-04-01" } }));
+    const [a, b] = await Promise.all([first, second]);
+
+    expect(a).not.toBeNull();
+    expect(b).not.toBeNull();
+    const matches = useStore.getState().data!.grants.filter((x) => x.fm.title === "Deadline edit regression");
+    expect(matches).toHaveLength(1);
+    expect(matches[0].fm.deadline).toBe("2027-04-01");
+    expect(await useStore.getState().fs!.exists(`grants/${g.folder}`)).toBe(false);
+  });
+
+  it("keeps aliases working after a deadline is changed back", async () => {
+    await useStore.getState().openDemo(true);
+    const g = await useStore.getState().addGrant({
+      title: "Deadline round trip",
+      funder: "pittsburgh-foundation",
+      deadline: "2027-02-01",
+      client: "me",
+    });
+
+    const march = await useStore.getState().updateGrant(g.folder, (x) => ({ ...x, fm: { ...x.fm, deadline: "2027-03-01" } }));
+    expect(march?.folder).not.toBe(g.folder);
+    const february = await useStore.getState().updateGrant(march!.folder, (x) => ({ ...x, fm: { ...x.fm, deadline: "2027-02-15" } }));
+    expect(february?.folder).toBe(g.folder);
+    const may = await useStore.getState().updateGrant(march!.folder, (x) => ({ ...x, fm: { ...x.fm, deadline: "2027-05-01" } }));
+
+    expect(may).not.toBeNull();
+    const matches = useStore.getState().data!.grants.filter((x) => x.fm.title === "Deadline round trip");
+    expect(matches).toHaveLength(1);
+    expect(matches[0].fm.deadline).toBe("2027-05-01");
+  });
+});

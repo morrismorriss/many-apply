@@ -51,6 +51,7 @@ export default function App() {
   const data = useStore((s) => s.data);
   const route = useStore((s) => s.route);
   const drawer = useStore((s) => s.drawer);
+  const drawerKey = useStore((s) => s.drawerKey);
   const pinned = useStore((s) => s.drawerPinned);
   const loading = useStore((s) => s.loading);
   const toasts = useStore((s) => s.toasts);
@@ -123,7 +124,7 @@ export default function App() {
         </ErrorBoundary>
       </main>
       {drawer && (
-        <ErrorBoundary key={JSON.stringify(drawer)} onReset={() => useStore.getState().closeDrawer()}>
+        <ErrorBoundary key={drawerKey} onReset={() => useStore.getState().closeDrawer()}>
           <Drawer target={drawer} />
         </ErrorBoundary>
       )}

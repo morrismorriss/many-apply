@@ -96,6 +96,23 @@ describe("vault", () => {
     expect(grantFolderName({ deadline: "2027-02-01", funder: "pittsburgh-foundation", title: "Project Grant" })).toBe("2027-02-pittsburgh-foundation-project-grant");
     expect(grantFolderName({ funder: "x", title: "Y" })).toBe("rolling-x-y");
   });
+  it("refuses to recreate a folder after a rename", async () => {
+    const fs = new MemoryFS({}, false);
+    const g = await createGrant(fs, { title: "Project Grant", funder: "pittsburgh-foundation", deadline: "2027-02-01" });
+    const moved = await saveGrant(fs, { ...g, fm: { ...g.fm, deadline: "2027-03-05" } });
+    await expect(saveGrant(fs, { ...g, fm: { ...g.fm, deadline: "2027-04-05" } })).rejects.toThrow(/missing/i);
+    const v = await loadVault(fs);
+    expect(v.grants).toHaveLength(1);
+    expect(v.grants[0].folder).toBe(moved.folder);
+    expect(await fs.exists(`grants/${g.folder}`)).toBe(false);
+  });
+  it("renames when the new title is a prefix of the old one", async () => {
+    const fs = new MemoryFS({}, false);
+    const g = await createGrant(fs, { title: "Project Grant", funder: "pittsburgh-foundation", deadline: "2027-02-01" });
+    const moved = await saveGrant(fs, { ...g, fm: { ...g.fm, title: "Project" } });
+    expect(moved.folder).toBe("2027-02-pittsburgh-foundation-project");
+    expect(await fs.exists(`grants/${g.folder}`)).toBe(false);
+  });
   it("parses questions", () => {
     const qs = parseQuestions("## Questions\n### 1. Project description (500 words)\nDraft: drafts/01-project-description.md\n### 2. Short answer (1,000 characters)\n## Notes\n### Not a question");
     expect(qs).toEqual([

@@ -168,6 +168,10 @@ h3 { font-size: 14px; }
   border: 1px solid transparent; background: transparent; border-radius: var(--radius-sm); padding: 4px 8px; width: 100%;
   outline: none; min-height: 30px;
 }
+.inline-date { display: flex; align-items: center; gap: 2px; flex: 1 1 140px; min-width: 0; }
+.inline-date .inline { flex: 1; min-width: 0; }
+.inline-date .icon-btn { width: 22px; height: 22px; font-size: 13px; }
+.props .v > select.inline { flex: 0 0 auto; width: auto; max-width: 120px; }
 .inline:hover { background: var(--hover); }
 .inline:focus { border-color: var(--border-strong); background: var(--surface); }
 select.inline { appearance: none; cursor: pointer; }
@@ -240,7 +244,7 @@ label.field { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px
 
 /* ---------- Cards and panels */
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; }
-.panel > h2 { margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+.panel > h2 { margin-bottom: 14px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .panel > h2 .muted, .panel > h2 .small, .panel > h2 .btn, .panel > h2 select { font-family: var(--font); }
 .grid { display: grid; gap: 16px; }
 .grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -382,7 +386,8 @@ table.table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .heat .y { color: var(--muted); display: flex; align-items: center; }
 
 .chart-box { position: relative; height: 240px; }
-.import { display: grid; grid-template-columns: 380px 1fr; gap: 24px; align-items: start; }
+.import { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 24px; align-items: start; }
+.import > * { min-width: 0; }
 .guide ol { padding-left: 18px; margin: 0; }
 .guide li { margin-bottom: 14px; }
 .guide li b { display: block; margin-bottom: 2px; }

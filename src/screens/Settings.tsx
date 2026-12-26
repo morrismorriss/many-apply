@@ -24,7 +24,7 @@ export function SettingsScreen({ initialTab = "settings" }: { initialTab?: "sett
   const set = (fn: (x: Settings) => Settings) => void update(fn);
 
   return (
-    <div className="page" style={{ maxWidth: 760 }}>
+    <div className={`page${tab === "import" ? " wide" : ""}`} style={tab === "import" ? undefined : { maxWidth: 760 }}>
       <div className="page-head">
         <h1>Settings</h1>
       </div>
