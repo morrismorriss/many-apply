@@ -37,13 +37,8 @@ const FIELD_OPTIONS = [
 
 export function ImportScreen() {
   return (
-    <div className="page wide">
-      <div className="page-head">
-        <div>
-          <h1>Import</h1>
-          <div className="sub">Bring your history from Notion, Google Sheets, Excel or Airtable, so Reports have something to show.</div>
-        </div>
-      </div>
+    <div className="stack" style={{ gap: 16 }}>
+      <div className="sub">Bring your history from Notion, Google Sheets, Excel or Airtable, so Reports have something to show.</div>
       <div className="import">
         <Guide />
         <Importer />
@@ -317,31 +312,33 @@ function Importer() {
               <button className="btn small ghost" onClick={() => { setFile(null); setMapping(null); }}>Cancel</button>
             </h2>
             <h3 style={{ marginBottom: 8 }}>Match columns</h3>
-            <table className="table">
-              <thead>
-                <tr><th>Your column</th><th>Sample</th><th>Many Apply field</th></tr>
-              </thead>
-              <tbody>
-                {file.csv.headers.map((h) => (
-                  <tr key={h}>
-                    <td style={{ fontWeight: 550 }}>{h}</td>
-                    <td className="muted small ellipsis" style={{ maxWidth: 220 }}>
-                      {file.csv.rows.map((r) => r[h]).find((v) => v?.trim()) ?? ""}
-                    </td>
-                    <td style={{ width: 240 }}>
-                      <select className="select" value={mapping.columns[h] ?? ""} onChange={(e) => setCol(h, e.target.value)}>
-                        <option value="">Skip this column</option>
-                        <option value={EXTRA}>Keep as an extra field</option>
-                        <option value={NOTES}>Add to notes</option>
-                        <optgroup label="Fields">
-                          {FIELD_OPTIONS.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
-                        </optgroup>
-                      </select>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div style={{ overflowX: "auto" }}>
+              <table className="table">
+                <thead>
+                  <tr><th>Your column</th><th>Sample</th><th>Many Apply field</th></tr>
+                </thead>
+                <tbody>
+                  {file.csv.headers.map((h) => (
+                    <tr key={h}>
+                      <td style={{ fontWeight: 550 }}>{h}</td>
+                      <td className="muted small ellipsis" style={{ maxWidth: 220 }}>
+                        {file.csv.rows.map((r) => r[h]).find((v) => v?.trim()) ?? ""}
+                      </td>
+                      <td style={{ width: 240 }}>
+                        <select className="select" value={mapping.columns[h] ?? ""} onChange={(e) => setCol(h, e.target.value)}>
+                          <option value="">Skip this column</option>
+                          <option value={EXTRA}>Keep as an extra field</option>
+                          <option value={NOTES}>Add to notes</option>
+                          <optgroup label="Fields">
+                            {FIELD_OPTIONS.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
+                          </optgroup>
+                        </select>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             {!hasTitle && <p className="danger-text small">Choose which column is the title.</p>}
             <div className="row small" style={{ marginTop: 12 }}>
               <span className="soft">Dates like 2/1/2027 mean</span>
@@ -460,33 +457,35 @@ function Importer() {
       {logs.length > 0 && (
         <div className="panel">
           <h2>Past imports</h2>
-          <table className="table small">
-            <tbody>
-              {logs.slice(0, 8).map((l, i) => (
-                <tr key={l.id}>
-                  <td>{l.file}</td>
-                  <td className="muted">{fmtDate(l.date, { year: true })}</td>
-                  <td>{l.created.length} created{l.merged.length ? `, ${l.merged.length} merged` : ""}</td>
-                  <td className="r">
-                    {i === 0 && (
-                      <button
-                        className="btn small"
-                        onClick={async () => {
-                          if (!(await confirmAction("Undo this import?", `The ${l.created.length} applications it created go to the trash, and merged ones get their old text back.`, { okLabel: "Undo import" }))) return;
-                          await mutate((fs) => undoImport(fs, l));
-                          refreshLogs();
-                          setResult(null);
-                          toast("Import undone");
-                        }}
-                      >
-                        Undo
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div style={{ overflowX: "auto" }}>
+            <table className="table small">
+              <tbody>
+                {logs.slice(0, 8).map((l, i) => (
+                  <tr key={l.id}>
+                    <td>{l.file}</td>
+                    <td className="muted">{fmtDate(l.date, { year: true })}</td>
+                    <td>{l.created.length} created{l.merged.length ? `, ${l.merged.length} merged` : ""}</td>
+                    <td className="r">
+                      {i === 0 && (
+                        <button
+                          className="btn small"
+                          onClick={async () => {
+                            if (!(await confirmAction("Undo this import?", `The ${l.created.length} applications it created go to the trash, and merged ones get their old text back.`, { okLabel: "Undo import" }))) return;
+                            await mutate((fs) => undoImport(fs, l));
+                            refreshLogs();
+                            setResult(null);
+                            toast("Import undone");
+                          }}
+                        >
+                          Undo
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

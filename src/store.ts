@@ -77,6 +77,8 @@ interface State {
   error: string | null;
   route: Route;
   drawer: DrawerTarget | null;
+  /** Bumped when a different target is opened, so a folder rename does not remount the drawer. */
+  drawerKey: number;
   drawerPinned: boolean;
   drawerExpanded: boolean;
   clientFilter: string; // "" = all clients
@@ -141,9 +143,44 @@ export function markWrite() {
 }
 
 export const useStore = create<State>((set, get) => {
+  // A grant's folder changes when its deadline month, funder or title changes. Keep
+  // stale callers pointed at the new folder, and serialize updates so two quick edits
+  // cannot both try to rename the same folder (which used to recreate the old one).
+  const folderAliases = new Map<string, string>();
+  let updateChain: Promise<unknown> = Promise.resolve();
+
+  const resolveFolder = (folder: string) => {
+    let current = folder;
+    const seen = new Set<string>();
+    while (folderAliases.has(current) && !seen.has(current)) {
+      seen.add(current);
+      current = folderAliases.get(current)!;
+    }
+    return current;
+  };
+
+  const forgetAliases = (folder: string) => {
+    for (const [from, to] of folderAliases) if (from === folder || to === folder) folderAliases.delete(from);
+  };
+
+  const linkFolder = (from: string, to: string) => {
+    if (from === to) return;
+    // The target exists again, so it must resolve to itself, and anything that
+    // pointed at the old name should follow the new one.
+    folderAliases.delete(to);
+    for (const [key, target] of [...folderAliases]) {
+      if (resolveFolder(target) === from) {
+        if (key === to) folderAliases.delete(key);
+        else folderAliases.set(key, to);
+      }
+    }
+    folderAliases.set(from, to);
+  };
+
   const replaceGrant = (oldFolder: string, g: Grant) => {
     const d = get().data;
     if (!d) return;
+    if (oldFolder !== g.folder) linkFolder(oldFolder, g.folder);
     const grants = d.grants.filter((x) => x.folder !== oldFolder && x.folder !== g.folder);
     grants.push(g);
     grants.sort((a, b) => a.folder.localeCompare(b.folder));
@@ -213,6 +250,7 @@ export const useStore = create<State>((set, get) => {
     }
     unwatch?.();
     unwatch = null;
+    folderAliases.clear();
     set({ fs, data, loading: false, drawer: null, route: { screen: "dashboard" } });
     const saved = getPref("clientFilter") ?? "";
     if (saved && !data.clients.some((c) => c.slug === saved)) set({ clientFilter: "" });
@@ -238,6 +276,7 @@ export const useStore = create<State>((set, get) => {
     error: null,
     route: { screen: "dashboard" },
     drawer: null,
+    drawerKey: 0,
     drawerPinned: getPref("drawerPinned") === "1",
     drawerExpanded: false,
     clientFilter: getPref("clientFilter") ?? "",
@@ -258,8 +297,8 @@ export const useStore = create<State>((set, get) => {
       set({ timer: null });
       const minutes = Math.max(1, Math.round((Date.now() - t.start) / 60000));
       const grants = get().data?.grants ?? [];
-      // The folder is renamed when a title or deadline changes, so fall back to the title.
-      const g = grants.find((x) => x.folder === t.folder) ?? grants.find((x) => x.fm.title === t.title);
+      // The folder is renamed when a title or deadline changes, so fall back to the alias and then the title.
+      const g = grants.find((x) => x.folder === resolveFolder(t.folder)) ?? grants.find((x) => x.fm.title === t.title);
       if (!g) {
         get().toast(`Couldn't find "${t.title}" to log ${minutes} min`, "warn");
         return;
@@ -292,6 +331,7 @@ export const useStore = create<State>((set, get) => {
     closeVault() {
       unwatch?.();
       unwatch = null;
+      folderAliases.clear();
       setPref("vault", null);
       set({ fs: null, data: null, drawer: null, route: { screen: "dashboard" } });
     },
@@ -309,7 +349,8 @@ export const useStore = create<State>((set, get) => {
       else set({ drawerExpanded: false });
     },
     openDrawer(t) {
-      set({ drawer: t });
+      const target = t.kind === "grant" ? { ...t, id: resolveFolder(t.id) } : t;
+      set({ drawer: target, drawerKey: get().drawerKey + 1 });
     },
     closeDrawer() {
       set({ drawer: null, drawerExpanded: false });
@@ -347,22 +388,33 @@ export const useStore = create<State>((set, get) => {
       return g;
     },
 
-    async updateGrant(folder, fn) {
-      const { fs, data } = get();
-      const g = data?.grants.find((x) => x.folder === folder);
-      if (!fs || !g) return null;
-      markWrite();
-      const next = await saveGrant(fs, fn(g));
-      replaceGrant(folder, next);
-      writeIcs();
-      return next;
+    updateGrant(folder, fn) {
+      const run = updateChain.then(async () => {
+        const current = resolveFolder(folder);
+        const { fs, data } = get();
+        const g = data?.grants.find((x) => x.folder === current);
+        if (!fs || !g) return null;
+        markWrite();
+        try {
+          const next = await saveGrant(fs, fn(g));
+          replaceGrant(current, next);
+          writeIcs();
+          return next;
+        } catch (e) {
+          get().toast(errorText(e), "error");
+          return null;
+        }
+      });
+      updateChain = run.then(() => undefined, () => undefined);
+      return run;
     },
 
     async setStatus(folder, status) {
-      const g0 = get().data?.grants.find((x) => x.folder === folder);
+      const current = resolveFolder(folder);
+      const g0 = get().data?.grants.find((x) => x.folder === current);
       if (!g0) return;
       const wasPlanning = g0.fm.status === "planning";
-      const g = g0.fm.status === status ? g0 : await get().updateGrant(folder, (g) => ({ ...g, fm: withStatus(g.fm, status) }));
+      const g = g0.fm.status === status ? g0 : await get().updateGrant(current, (g) => ({ ...g, fm: withStatus(g.fm, status) }));
       if (!g) return;
       if (status === "planning" && !wasPlanning && g.fm.todoist_task_ids.length === 0) await get().createPlanningTasks(g.folder);
       if (status === "submitted" && g0.fm.status !== "submitted" && g.fm.todoist_task_ids.length) {
@@ -382,9 +434,10 @@ export const useStore = create<State>((set, get) => {
     },
 
     async setRecurrence(folder, recurrence) {
-      const g = get().data?.grants.find((x) => x.folder === folder);
+      const current = resolveFolder(folder);
+      const g = get().data?.grants.find((x) => x.folder === current);
       if (!g) return;
-      await get().updateGrant(folder, (x) => ({
+      await get().updateGrant(current, (x) => ({
         ...x,
         fm: {
           ...x.fm,
@@ -396,7 +449,7 @@ export const useStore = create<State>((set, get) => {
 
     async startNextCycle(folder, opts = {}) {
       const { fs, data } = get();
-      const source = data?.grants.find((x) => x.folder === folder);
+      const source = data?.grants.find((x) => x.folder === resolveFolder(folder));
       if (!fs || !source) return null;
       markWrite();
       const g = await createNextCycle(fs, source, opts);
@@ -453,8 +506,11 @@ export const useStore = create<State>((set, get) => {
     },
 
     async deleteGrant(folder) {
-      if (get().drawer?.id === folder) set({ drawer: null });
-      await get().trashPaths([`grants/${folder}`], (d) => ({ ...d, grants: d.grants.filter((g) => g.folder !== folder) }));
+      const current = resolveFolder(folder);
+      if (get().drawer?.id === folder || get().drawer?.id === current) set({ drawer: null });
+      forgetAliases(folder);
+      forgetAliases(current);
+      await get().trashPaths([`grants/${current}`], (d) => ({ ...d, grants: d.grants.filter((g) => g.folder !== current) }));
     },
 
     async saveFunder(f) {

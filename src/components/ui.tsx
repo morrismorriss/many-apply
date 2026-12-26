@@ -251,11 +251,36 @@ export function InlineText({ value, onSave, placeholder, multiline, type = "text
   className?: string;
 }) {
   const [v, setV] = useState(value);
+  const cancelled = useRef(false);
   useEffect(() => setV(value), [value]);
-  const commit = () => v !== value && onSave(v.trim());
+  const commit = () => {
+    if (cancelled.current) {
+      cancelled.current = false;
+      return;
+    }
+    if (v !== value) onSave(v.trim());
+  };
+  const cancel = (el: HTMLInputElement | HTMLTextAreaElement) => {
+    cancelled.current = true;
+    setV(value);
+    el.blur();
+  };
   if (multiline)
     return (
-      <textarea className={className} value={v} placeholder={placeholder} rows={3} onChange={(e) => setV(e.target.value)} onBlur={commit} />
+      <textarea
+        className={className}
+        value={v}
+        placeholder={placeholder}
+        rows={3}
+        onChange={(e) => setV(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            cancel(e.currentTarget);
+          }
+        }}
+      />
     );
   return (
     <input
@@ -268,8 +293,8 @@ export function InlineText({ value, onSave, placeholder, multiline, type = "text
       onKeyDown={(e) => {
         if (e.key === "Enter") (e.target as HTMLInputElement).blur();
         if (e.key === "Escape") {
-          setV(value);
-          (e.target as HTMLInputElement).blur();
+          e.stopPropagation();
+          cancel(e.currentTarget);
         }
       }}
     />
@@ -306,15 +331,54 @@ export function InlineNumber({ value, onSave, placeholder, prefix }: {
   );
 }
 
-export function InlineDate({ value, onSave }: { value: string; onSave: (v: string) => void }) {
+export function InlineDate({ value, onSave, label }: { value: string; onSave: (v: string) => void; label?: string }) {
+  const [v, setV] = useState(value || "");
+  const cancelled = useRef(false);
+  useEffect(() => setV(value || ""), [value]);
+  const commit = () => {
+    if (cancelled.current) {
+      cancelled.current = false;
+      return;
+    }
+    const next = v || "";
+    if (next !== (value || "")) onSave(next);
+  };
   return (
-    <input
-      className="inline"
-      type="date"
-      value={value || ""}
-      onChange={(e) => e.target.value !== value && onSave(e.target.value)}
-      style={{ color: value ? undefined : "var(--muted)" }}
-    />
+    <span className="inline-date">
+      <input
+        className="inline"
+        type="date"
+        value={v}
+        aria-label={label}
+        onChange={(e) => setV(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            cancelled.current = true;
+            setV(value || "");
+            (e.target as HTMLInputElement).blur();
+          }
+        }}
+        style={{ color: v ? undefined : "var(--muted)" }}
+      />
+      {v && (
+        <button
+          type="button"
+          className="icon-btn"
+          title="Clear date"
+          aria-label="Clear date"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            setV("");
+            if (value) onSave("");
+          }}
+        >
+          ×
+        </button>
+      )}
+    </span>
   );
 }
 

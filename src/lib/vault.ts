@@ -530,14 +530,17 @@ export async function writeGrant(fs: VaultFS, g: Grant): Promise<void> {
 export async function saveGrant(fs: VaultFS, g: Grant, opts: { touch?: boolean } = {}): Promise<Grant> {
   const fm = { ...g.fm, updated: opts.touch === false ? g.fm.updated : todayISO() };
   let folder = g.folder;
+  // Saving an old folder name would recreate it after a rename, leaving two copies of
+  // the same application. Callers should resolve renames first.
+  if (!(await fs.exists(`grants/${folder}`))) {
+    throw new Error(`The application folder "${folder}" is missing. It may have been moved or deleted; reload the vault.`);
+  }
   const wanted = grantFolderName(fm);
-  if (!folder.startsWith(wanted) && (await fs.exists(`grants/${folder}`))) {
-    const next = await uniqueFolder(fs, wanted, folder);
-    if (next !== folder) {
-      await fs.rename(`grants/${folder}`, `grants/${next}`);
-      await renameUsedIn(fs, folder, next);
-      folder = next;
-    }
+  const next = await uniqueFolder(fs, wanted, folder);
+  if (next !== folder) {
+    await fs.rename(`grants/${folder}`, `grants/${next}`);
+    await renameUsedIn(fs, folder, next);
+    folder = next;
   }
   const out = { ...g, folder, fm, lastEdited: Date.now() };
   await writeGrant(fs, out);

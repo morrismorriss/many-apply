@@ -20,10 +20,13 @@ export function Pipeline() {
   const [over, setOver] = useState<Status | null>(null);
   const [showClosed, setShowClosed] = useState(true);
   const [adding, setAdding] = useState(false);
+  const [starting, setStarting] = useState<string | null>(null);
   const cols = showClosed ? STATUSES : STATUSES.filter((s) => !["declined", "withdrawn"].includes(s));
   const soon = upcoming.filter((r) => r.days <= 180).slice(0, 4);
 
   const startRenewal = async (folder: string) => {
+    if (starting) return;
+    setStarting(folder);
     try {
       const g = await startNextCycle(folder);
       if (!g) return;
@@ -31,6 +34,8 @@ export function Pipeline() {
       openDrawer({ kind: "grant", id: g.folder });
     } catch (e) {
       toast(`Couldn't start the next cycle: ${errorText(e)}`, "error");
+    } finally {
+      setStarting(null);
     }
   };
 
@@ -67,8 +72,8 @@ export function Pipeline() {
                     Expected {fmtDate(r.nextDeadline, { year: true })} ({relDays(r.days)}) — verify it on the funder's page
                   </div>
                 </div>
-                <button className="btn small" onClick={() => void startRenewal(r.latest.folder)}>
-                  Start next cycle
+                <button className="btn small" disabled={starting !== null} onClick={() => void startRenewal(r.latest.folder)}>
+                  {starting === r.latest.folder ? "Starting…" : "Start next cycle"}
                 </button>
               </div>
             ))}

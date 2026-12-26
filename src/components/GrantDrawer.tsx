@@ -117,7 +117,7 @@ export function GrantDrawer({ folder }: { folder: string }) {
           </div>
           <div className="k">Deadline</div>
           <div className="v">
-            <InlineDate value={f.deadline} onSave={(deadline) => set({ deadline })} />
+            <InlineDate value={f.deadline} label="Deadline" onSave={(deadline) => set({ deadline })} />
             <InlineSelect
               value={f.deadline_type}
               options={DEADLINE_TYPES}
@@ -173,15 +173,15 @@ export function GrantDrawer({ folder }: { folder: string }) {
           </div>
           <div className="k">Submitted</div>
           <div className="v">
-            <InlineDate value={f.submitted_on} onSave={(submitted_on) => set({ submitted_on })} />
+            <InlineDate value={f.submitted_on} label="Submitted on" onSave={(submitted_on) => set({ submitted_on })} />
           </div>
           <div className="k">Decision expected</div>
           <div className="v">
-            <InlineDate value={f.decision_expected} onSave={(decision_expected) => set({ decision_expected })} />
+            <InlineDate value={f.decision_expected} label="Decision expected" onSave={(decision_expected) => set({ decision_expected })} />
           </div>
           <div className="k">Decision on</div>
           <div className="v">
-            <InlineDate value={f.decision_on} onSave={(decision_on) => set({ decision_on })} />
+            <InlineDate value={f.decision_on} label="Decision on" onSave={(decision_on) => set({ decision_on })} />
           </div>
           {extras.map((k) => (
             <ExtraField key={k} k={k} value={f[k]} onSave={(v) => set({ [k]: v } as Partial<GrantFM>)} />
@@ -254,22 +254,34 @@ function Cycles({ g }: { g: Grant }) {
   const toast = useStore((s) => s.toast);
   const [starting, setStarting] = useState(false);
   const members = seriesMembers(all ?? [], seriesKey(g));
+  const latest = members[members.length - 1];
+  const index = members.findIndex((m) => m.folder === g.folder);
+  const isLatest = latest?.folder === g.folder;
+  const nextMember = isLatest || index < 0 ? null : members[index + 1] ?? null;
   const renewal = renewalFor(members);
   if (g.fm.recurrence !== "annual" && members.length < 2) return null;
-  const projected = renewal?.nextDeadline ?? (g.fm.recurrence === "annual" ? nextCycleDeadline(g.fm.deadline) : null);
+  const canStart = isLatest && g.fm.recurrence === "annual";
+  const projected = canStart ? renewal?.nextDeadline ?? nextCycleDeadline(g.fm.deadline) : null;
 
   return (
     <section>
       <div className="row">
         <h3 style={{ margin: 0 }}>This opportunity over the years</h3>
         <span className="spacer" />
-        <button className="btn small" onClick={() => setStarting(true)}>
-          ↻ Start next cycle
-        </button>
+        {canStart && (
+          <button className="btn small" onClick={() => setStarting(true)}>
+            ↻ Start next cycle
+          </button>
+        )}
       </div>
       {projected && (
         <p className="muted small" style={{ marginTop: 4 }}>
           Next cycle expected: {fmtDate(projected, { year: true })}. Verify it on the funder's page before applying.
+        </p>
+      )}
+      {!isLatest && nextMember && (
+        <p className="muted small" style={{ marginTop: 4 }}>
+          The next cycle is already tracked: {nextMember.fm.title}.
         </p>
       )}
       <div className="stack" style={{ gap: 2, marginTop: 6 }}>
@@ -751,7 +763,7 @@ function Reports({ g }: { g: Grant }) {
                 <InlineText value={r.title} onSave={(title) => setReport(i, { title: title || "Report" })} />
               </div>
               <div style={{ width: 150 }}>
-                <InlineDate value={r.due} onSave={(due) => setReport(i, { due })} />
+                <InlineDate value={r.due} label="Report due" onSave={(due) => setReport(i, { due })} />
               </div>
               <button
                 className="icon-btn"
