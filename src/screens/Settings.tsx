@@ -9,8 +9,9 @@ import { BRIDGE_PORT, newPairingCode, startExtensionBridge, stopExtensionBridge,
 import { confirmAction } from "../components/dialogs";
 import type { Settings } from "../lib/model";
 import { todayISO } from "../lib/util";
+import { ImportScreen } from "./Import";
 
-export function SettingsScreen() {
+export function SettingsScreen({ initialTab = "settings" }: { initialTab?: "settings" | "import" } = {}) {
   const s = useStore((st) => st.data!.settings);
   const fs = useStore((st) => st.fs!);
   const update = useStore((st) => st.updateSettings);
@@ -18,6 +19,8 @@ export function SettingsScreen() {
   const openDemo = useStore((st) => st.openDemo);
   const closeVault = useStore((st) => st.closeVault);
   const toast = useStore((st) => st.toast);
+  const [tab, setTab] = useState<"settings" | "import">(initialTab);
+  useEffect(() => setTab(initialTab), [initialTab]);
   const set = (fn: (x: Settings) => Settings) => void update(fn);
 
   return (
@@ -25,6 +28,20 @@ export function SettingsScreen() {
       <div className="page-head">
         <h1>Settings</h1>
       </div>
+      <div className="seg" role="tablist" aria-label="Settings">
+        <button role="tab" aria-selected={tab === "settings"} className={tab === "settings" ? "on" : ""} onClick={() => setTab("settings")}>
+          Settings
+        </button>
+        <button role="tab" aria-selected={tab === "import"} className={tab === "import" ? "on" : ""} onClick={() => setTab("import")}>
+          Import
+        </button>
+      </div>
+      {tab === "import" ? (
+        <div style={{ marginTop: 14 }}>
+          <ImportScreen />
+        </div>
+      ) : (
+        <>
 
       <Section title="Vault">
         <p className="soft small" style={{ marginTop: 0 }}>
@@ -226,6 +243,8 @@ export function SettingsScreen() {
       <p className="muted small" style={{ marginTop: 32 }}>
         Many Apply is free and open source. No accounts, no servers, no AI. Your files are yours.
       </p>
+        </>
+      )}
     </div>
   );
 }

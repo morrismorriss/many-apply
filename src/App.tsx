@@ -15,7 +15,6 @@ import { Funders } from "./screens/Funders";
 import { Clients } from "./screens/Clients";
 import { Giving } from "./screens/Giving";
 import { Reports } from "./screens/Reports";
-import { ImportScreen } from "./screens/Import";
 import { SettingsScreen } from "./screens/Settings";
 import { DraftEditor } from "./screens/DraftEditor";
 import { BudgetBuilder } from "./screens/BudgetBuilder";
@@ -109,7 +108,7 @@ export default function App() {
     case "clients": screen = <Clients />; break;
     case "giving": screen = <Giving />; break;
     case "reports": screen = <Reports />; break;
-    case "import": screen = <ImportScreen />; break;
+    case "import": screen = <SettingsScreen initialTab="import" />; break;
     case "settings": screen = <SettingsScreen />; break;
     case "draft": screen = <DraftEditor key={route.folder + route.draft} folder={route.folder} draft={route.draft} />; break;
     case "budget": screen = <BudgetBuilder key={route.folder} folder={route.folder} />; break;

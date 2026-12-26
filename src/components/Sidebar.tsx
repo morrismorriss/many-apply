@@ -19,7 +19,6 @@ const LibraryIcon = (
 const NAV: { id: ScreenId; label: string; icon: ReactNode }[] = [
   { id: "dashboard", label: "Dashboard", icon: "◧" },
   { id: "clients", label: "Clients", icon: "☺" },
-  { id: "research", label: "Research", icon: "⌕" },
   { id: "pipeline", label: "Pipeline", icon: "▥" },
   { id: "calendar", label: "Calendar", icon: "▦" },
   { id: "library", label: "Library", icon: LibraryIcon },
@@ -27,7 +26,6 @@ const NAV: { id: ScreenId; label: string; icon: ReactNode }[] = [
   { id: "funders", label: "Funders", icon: "⌂" },
   { id: "giving", label: "Individual Giving", icon: "♡" },
   { id: "reports", label: "Reports", icon: "▤" },
-  { id: "import", label: "Import", icon: "⇪" },
   { id: "settings", label: "Settings", icon: "⚙" },
 ];
 
@@ -40,7 +38,6 @@ export function Sidebar() {
   const root = useStore((s) => s.fs?.root);
   const grants = useGrants();
   const counts: Partial<Record<ScreenId, number>> = {
-    research: grants.filter((g) => g.fm.status === "researching").length,
     pipeline: grants.filter((g) => ["planning", "drafting", "submitted"].includes(g.fm.status)).length,
   };
   const feeds = useStore((s) => s.data?.settings.feeds);
@@ -60,6 +57,8 @@ export function Sidebar() {
       ? "pipeline"
       : route.screen === "libraryBudget" || route.screen === "documents"
         ? "library"
+        : route.screen === "import"
+          ? "settings"
         : route.screen;
 
   return (
