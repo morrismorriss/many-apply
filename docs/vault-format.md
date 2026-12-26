@@ -11,6 +11,8 @@ client: me            # who this application is for: me, or a client's slug
 funder: pittsburgh-foundation
 url: https://...
 type: grant            # grant | residency | fellowship | award | commission
+series: me-pittsburgh-foundation-project-grant   # shared by every year's application; empty groups by client + funder + title (years ignored)
+recurrence: annual     # none | annual
 status: researching    # researching | planning | drafting | submitted | awarded | declined | withdrawn
 starred: false
 amount_requested: 5000
@@ -51,6 +53,7 @@ Draft: drafts/02-short-answer.md
 ```
 
 - A question is a `###` heading under `## Questions`. A limit in brackets at the end, in words or characters, drives the meter. A `Draft:` line points at the draft file.
+- `series` groups the applications to one annual opportunity. It is the same on every year's file, so old files with no `series` still group by client, funder and title once the year is taken out. `recurrence: annual` lets the app project the next deadline a year on; the date is a reminder, not a replacement for the funder's page. "Start next cycle" writes both, carries the questions and notes, and copies the drafts and `budget.csv` into the new folder.
 - Any other frontmatter keys (for example, extra columns kept from an import) are preserved and shown in the drawer.
 - When status changes to `submitted`, `awarded` or `declined`, the app fills in `submitted_on` or `decision_on` with today's date if they're empty.
 
@@ -121,7 +124,7 @@ These files are sensitive. If the vault is in Dropbox, iCloud, Google Drive or O
 
 | Path | What it is |
 | --- | --- |
-| `settings.json` | Theme, chart and status colors (`dataColors`), opportunity feeds (`feeds`), budget categories, Todoist options (not the token), saved import mappings, extension pairing code. |
+| `settings.json` | Theme, chart and status colors (`dataColors`), opportunity feeds (`feeds`), annual renewal reminders (`renewals`), budget categories, Todoist options (not the token), saved import mappings, extension pairing code. |
 | `calendar.ics` | A live calendar of every date, if turned on in Settings. |
 | `imports/*.json` | One log per import, used for undo. |
 | `trash/` | Deleted grants, library items and undone imports. Nothing is hard-deleted. |

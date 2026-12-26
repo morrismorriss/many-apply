@@ -51,8 +51,15 @@ export function sampleVault(today = new Date()): { files: Record<string, string>
     "## Notes\nAward letter in attachments.\n",
   );
   add({
+    title: "Travel & Study Grant 2025", client: "me", funder: "heinz-endowments", type: "grant", status: "declined", amount_requested: 2000,
+    deadline: d(-665), submitted_on: d(-670), decision_on: d(-620), tags: ["travel"], created: d(-700),
+    series: "me-heinz-endowments-travel-and-study-grant", recurrence: "annual",
+    status_history: hist(["submitted", -670], ["declined", -620]),
+  });
+  add({
     title: "Travel & Study Grant", client: "me", funder: "heinz-endowments", type: "grant", status: "awarded", amount_requested: 2000, amount_awarded: 1500,
     deadline: d(-300), submitted_on: d(-305), decision_on: d(-250), tags: ["travel"], created: d(-330),
+    series: "me-heinz-endowments-travel-and-study-grant", recurrence: "annual",
     status_history: hist(["submitted", -305], ["awarded", -250]),
   });
   add({

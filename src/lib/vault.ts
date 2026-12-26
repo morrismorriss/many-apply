@@ -5,6 +5,7 @@ import {
   DEFAULT_SETTINGS,
   GRANT_TYPES,
   ME,
+  RECURRENCES,
   STATUSES,
   clientsOf,
   type Client,
@@ -13,23 +14,26 @@ import {
   type GrantFM,
   type LibraryItem,
   type Question,
+  type Recurrence,
   type ReportDate,
   type Settings,
   type Status,
   type StatusEvent,
 } from "./model";
+import { nextCycleDeadline, nextCycleTitle, seriesKey } from "./series";
 import { asArray, fromISO, parseNumber, slugify, str, toISO, todayISO, wordCount } from "./util";
 import { PAIRING_KEY, getSecret, setSecret } from "./platform";
 import { readDonor, type Donor } from "./donors";
-import { readSample, type WorkSample } from "./samples";
+import { readSample, recordSampleUsedIn, type WorkSample } from "./samples";
 import { readDocument, type VaultDocument } from "./documents";
 import { mergeFeeds } from "./feeds";
 import { renameGrantReferences } from "./move";
 
 export const GRANT_ORDER = [
-  "title", "client", "clients", "funder", "url", "type", "status", "starred", "amount_requested", "amount_awarded",
-  "max_award", "currency", "deadline", "deadline_type", "project", "location", "tags", "submitted_on",
-  "decision_expected", "decision_on", "todoist_task_ids", "reports", "no_reporting", "work_samples", "library_items", "documents", "created", "updated", "status_history", "time_log",
+  "title", "client", "clients", "funder", "url", "type", "series", "recurrence", "status", "starred",
+  "amount_requested", "amount_awarded", "max_award", "currency", "deadline", "deadline_type", "project",
+  "location", "tags", "submitted_on", "decision_expected", "decision_on", "todoist_task_ids", "reports",
+  "no_reporting", "work_samples", "library_items", "documents", "created", "updated", "status_history", "time_log",
 ];
 const FUNDER_ORDER = ["name", "website", "funder_type", "contact_name", "contact_email", "contact_phone", "contacts", "notes"];
 const CLIENT_ORDER = [
@@ -71,6 +75,7 @@ export function normalizeGrant(raw: Record<string, unknown>, folder: string): Gr
   const dtype = DEADLINE_TYPES.includes(String(raw.deadline_type).toLowerCase() as never)
     ? (String(raw.deadline_type).toLowerCase() as GrantFM["deadline_type"])
     : "fixed";
+  const recurrence: Recurrence = RECURRENCES.includes(raw.recurrence as Recurrence) ? (raw.recurrence as Recurrence) : "none";
   const reports: ReportDate[] = Array.isArray(raw.reports)
     ? (raw.reports as Record<string, unknown>[])
         .filter((r) => r && typeof r === "object")
@@ -101,6 +106,8 @@ export function normalizeGrant(raw: Record<string, unknown>, folder: string): Gr
     funder: str(raw.funder),
     url: str(raw.url),
     type,
+    series: str(raw.series).trim(),
+    recurrence,
     status,
     starred: raw.starred === true || raw.starred === "true",
     amount_requested: parseNumber(raw.amount_requested),
@@ -146,6 +153,8 @@ function grantToYaml(fm: GrantFM): Record<string, unknown> {
   out.client = clients[0];
   if (clients.length > 1) out.clients = clients;
   else delete out.clients;
+  if (!out.series) delete out.series;
+  if (out.recurrence === "none") delete out.recurrence;
   out.reports = fm.reports.map((r) => ({
     title: r.title,
     due: r.due,
@@ -451,6 +460,7 @@ export async function loadSettings(fs: VaultFS): Promise<Settings> {
       ...raw,
       customTheme: { ...DEFAULT_SETTINGS.customTheme, ...(raw.customTheme ?? {}) },
       todoist: { ...DEFAULT_SETTINGS.todoist, ...(raw.todoist ?? {}) },
+      renewals: { ...DEFAULT_SETTINGS.renewals, ...(raw.renewals ?? {}) },
       pairingEnabled: raw.pairingEnabled !== false,
       feeds: mergeFeeds(raw.feeds),
       dataColors: raw.dataColors && typeof raw.dataColors === "object" ? raw.dataColors : {},
@@ -566,6 +576,84 @@ export async function createGrant(fs: VaultFS, partial: Partial<GrantFM>, body =
   await fs.mkdir(`grants/${folder}/drafts`);
   await fs.mkdir(`grants/${folder}/attachments`);
   await writeGrant(fs, g);
+  return g;
+}
+
+export interface NextCycleOptions {
+  deadline?: string;
+  title?: string;
+  status?: Status;
+  copyDrafts?: boolean;
+  copyBudget?: boolean;
+}
+
+/**
+ * Create next year's application from an existing one, linked through the same series.
+ * The new cycle starts with last year's details and, by default, its drafts, budget and assets, but none of its results.
+ */
+export async function createNextCycle(fs: VaultFS, source: Grant, opts: NextCycleOptions = {}): Promise<Grant> {
+  const deadline = opts.deadline || nextCycleDeadline(source.fm.deadline) || "";
+  // Carry the questions and notes forward, but not last year's submitted text.
+  const submitted = bodySection(source.body, "Submitted application");
+  const body = submitted ? setBodySection(source.body, "Submitted application", "") : source.body;
+  const g = await createGrant(
+    fs,
+    {
+      title: opts.title ?? nextCycleTitle(source.fm.title, fromISO(deadline)?.getFullYear()),
+      client: source.fm.client,
+      clients: source.fm.clients,
+      funder: source.fm.funder,
+      url: source.fm.url,
+      type: source.fm.type,
+      series: source.fm.series || seriesKey(source),
+      recurrence: "annual",
+      status: opts.status ?? "researching",
+      amount_requested: source.fm.amount_requested,
+      max_award: source.fm.max_award,
+      currency: source.fm.currency,
+      deadline,
+      deadline_type: source.fm.deadline_type,
+      project: source.fm.project,
+      location: source.fm.location,
+      tags: [...source.fm.tags],
+      work_samples: [...source.fm.work_samples],
+      library_items: [...source.fm.library_items],
+      documents: [...source.fm.documents],
+    },
+    body,
+  );
+
+  if (opts.copyDrafts !== false) {
+    for (const draft of await listDrafts(fs, source.folder)) {
+      try {
+        await fs.writeText(`grants/${g.folder}/${draft}`, await fs.readText(`grants/${source.folder}/${draft}`));
+      } catch {
+        /* A draft that can't be read shouldn't stop the new cycle. */
+      }
+    }
+  }
+  if (opts.copyBudget !== false && (await fs.exists(`grants/${source.folder}/budget.csv`))) {
+    try {
+      await fs.writeText(`grants/${g.folder}/budget.csv`, await fs.readText(`grants/${source.folder}/budget.csv`));
+    } catch {
+      /* The application still works without last year's budget. */
+    }
+  }
+
+  for (const path of g.fm.library_items) {
+    try {
+      await recordUsedIn(fs, await readLibrary(fs, `library/${path}`), g.folder);
+    } catch {
+      /* The answer may have moved since the source application used it. */
+    }
+  }
+  for (const path of g.fm.work_samples) {
+    try {
+      await recordSampleUsedIn(fs, await readSample(fs, `samples/${path}`), g.folder);
+    } catch {
+      /* Same for work samples. */
+    }
+  }
   return g;
 }
 

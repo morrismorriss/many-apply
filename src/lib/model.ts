@@ -33,6 +33,14 @@ export type GrantType = (typeof GRANT_TYPES)[number];
 export const DEADLINE_TYPES = ["fixed", "rolling", "loi"] as const;
 export type DeadlineType = (typeof DEADLINE_TYPES)[number];
 
+export const RECURRENCES = ["none", "annual"] as const;
+export type Recurrence = (typeof RECURRENCES)[number];
+
+export const RECURRENCE_LABEL: Record<Recurrence, string> = {
+  none: "One-off",
+  annual: "Every year",
+};
+
 export const FUNDER_TYPES = [
   "foundation",
   "government",
@@ -77,6 +85,10 @@ export interface GrantFM {
   funder: string;
   url: string;
   type: GrantType;
+  /** A stable key shared by every year's application to the same opportunity. Empty for one-offs. */
+  series: string;
+  /** Whether this opportunity runs again each year. */
+  recurrence: Recurrence;
   status: Status;
   starred: boolean;
   amount_requested: number | null;
@@ -227,6 +239,13 @@ export interface Settings {
   pairingCode: string;
   /** Opportunity feeds (RSS/Atom) shown in the sidebar panel. */
   feeds: FeedSource[];
+  /** How annual opportunities are surfaced again. */
+  renewals: {
+    /** Show a renewal nudge this many days before the projected next deadline. */
+    windowDays: number;
+    /** Add projected next deadlines to the calendar and its .ics file. */
+    showProjectedDeadlines: boolean;
+  };
   /** Chart and status colours that override the theme's, keyed like "st-awarded" or "ev-report". */
   dataColors: Record<string, string>;
   /** Report panels turned off on the Reports screen. */
@@ -253,6 +272,10 @@ export const DEFAULT_SETTINGS: Settings = {
   pairingEnabled: true,
   pairingCode: "",
   feeds: DEFAULT_FEEDS.map((f) => ({ ...f })),
+  renewals: {
+    windowDays: 120,
+    showProjectedDeadlines: true,
+  },
   dataColors: {},
   hiddenReports: [],
 };

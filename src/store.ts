@@ -6,6 +6,7 @@ import { PAIRING_KEY, errorText, getPref, isTauri, setPref, setSecret } from "./
 import { sampleVault } from "./lib/sample";
 import {
   createGrant,
+  createNextCycle,
   ensureClient,
   initVault,
   loadVault,
@@ -18,8 +19,9 @@ import {
   writeLibrary,
   type VaultData,
 } from "./lib/vault";
-import type { Client, Funder, Grant, GrantFM, LibraryItem, ReportDate, Settings, Status, TimeEntry } from "./lib/model";
+import type { Client, Funder, Grant, GrantFM, LibraryItem, Recurrence, ReportDate, Settings, Status, TimeEntry } from "./lib/model";
 import { ME, isFor } from "./lib/model";
+import { seriesKey } from "./lib/series";
 import * as todoist from "./lib/todoist";
 import { calendarEvents, toICS } from "./lib/stats";
 import { debounce, fmtMinutes, todayISO } from "./lib/util";
@@ -100,6 +102,9 @@ interface State {
   addGrant(partial: Partial<GrantFM>, body?: string): Promise<Grant>;
   updateGrant(folder: string, fn: (g: Grant) => Grant): Promise<Grant | null>;
   setStatus(folder: string, status: Status): Promise<void>;
+  setRecurrence(folder: string, recurrence: Recurrence): Promise<void>;
+  /** Copy an application into next year's cycle, starting in Researching. */
+  startNextCycle(folder: string, opts?: { deadline?: string; copyDrafts?: boolean; copyBudget?: boolean }): Promise<Grant | null>;
   createPlanningTasks(folder: string, explicit?: boolean): Promise<void>;
   addReport(folder: string, r: ReportDate): Promise<void>;
   deleteGrant(folder: string): Promise<void>;
@@ -159,7 +164,10 @@ export const useStore = create<State>((set, get) => {
     if (!fs || !data?.settings.keepIcsUpdated) return;
     markWrite();
     try {
-      await fs.writeText(".manyapply/calendar.ics", toICS(calendarEvents(data.grants)));
+      await fs.writeText(
+        ".manyapply/calendar.ics",
+        toICS(calendarEvents(data.grants, { projectRecurring: data.settings.renewals.showProjectedDeadlines })),
+      );
     } catch (e) {
       console.warn("Couldn't update calendar.ics:", errorText(e));
     }
@@ -371,6 +379,39 @@ export const useStore = create<State>((set, get) => {
           }
         });
       }
+    },
+
+    async setRecurrence(folder, recurrence) {
+      const g = get().data?.grants.find((x) => x.folder === folder);
+      if (!g) return;
+      await get().updateGrant(folder, (x) => ({
+        ...x,
+        fm: {
+          ...x.fm,
+          recurrence,
+          series: recurrence === "annual" ? x.fm.series || seriesKey(x) : x.fm.series,
+        },
+      }));
+    },
+
+    async startNextCycle(folder, opts = {}) {
+      const { fs, data } = get();
+      const source = data?.grants.find((x) => x.folder === folder);
+      if (!fs || !source) return null;
+      markWrite();
+      const g = await createNextCycle(fs, source, opts);
+      // Make last year's application part of the same explicit series too.
+      if (!source.fm.series || source.fm.recurrence !== "annual") {
+        const linked = await saveGrant(fs, {
+          ...source,
+          fm: { ...source.fm, series: g.fm.series, recurrence: "annual" },
+        });
+        replaceGrant(source.folder, linked);
+      }
+      await get().reload();
+      if (g.fm.status === "planning") await get().createPlanningTasks(g.folder);
+      writeIcs();
+      return g;
     },
 
     async createPlanningTasks(folder, explicit = false) {

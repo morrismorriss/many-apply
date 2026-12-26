@@ -292,6 +292,7 @@ table.table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   transform: translate(-50%, -50%); cursor: pointer; box-shadow: 0 0 0 1px var(--c);
 }
 .timeline .dot:hover { transform: translate(-50%, -50%) scale(1.25); }
+.timeline .dot.projected { background: var(--surface); border: 2px dashed var(--c); box-shadow: none; }
 .timeline .today { position: absolute; top: 0; bottom: 30px; width: 1px; background: var(--accent); }
 .timeline .today span { position: absolute; top: -2px; left: 4px; font-size: 11px; color: var(--accent); }
 .legend { display: flex; gap: 12px; flex-wrap: wrap; font-family: var(--font); font-size: 12px; font-weight: 400; color: var(--muted); }
@@ -316,6 +317,7 @@ table.table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   background: color-mix(in srgb, var(--c) 16%, transparent); color: color-mix(in srgb, var(--c) 75%, var(--text)); border-left: 3px solid var(--c);
 }
 .ev.done { opacity: 0.55; text-decoration: line-through; }
+.ev.expected { background: transparent; border: 1px dashed var(--c); border-left: 3px dashed var(--c); }
 .agenda-day { display: grid; grid-template-columns: 120px 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
 
 /* ---------- Library */
