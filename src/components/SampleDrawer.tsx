@@ -162,7 +162,7 @@ export function SampleDrawer({ path }: { path: string }) {
           style={{ minHeight: 120 }}
           placeholder="What this is and why it's a good sample. Many applications ask for a sentence or two per sample."
           defaultValue={s.body}
-          key={s.path + s.body.length}
+          key={s.path + s.body}
           onBlur={(e) => e.target.value !== s.body && save({ ...s, body: e.target.value })}
         />
       </section>

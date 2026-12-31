@@ -15,6 +15,7 @@ import {
   useAllTags,
   useNow,
 } from "./ui";
+import { useTextFile } from "./useTextFile";
 import { confirmAction } from "./dialogs";
 import {
   DEADLINE_TYPES,
@@ -420,20 +421,12 @@ function ExtraField({ k, value, onSave }: { k: string; value: unknown; onSave: (
 
 /** The full text that was sent, kept in its own file so pasted headings can't disturb grant.md. */
 function SubmittedText({ folder }: { folder: string }) {
-  const fs = useStore((s) => s.fs);
-  const mutate = useStore((s) => s.mutate);
   const toast = useStore((s) => s.toast);
   const path = `grants/${folder}/submitted.md`;
   const [text, setText] = useState<string | null>(null);
-  useEffect(() => {
-    if (!fs) return;
-    let live = true;
-    fs.readText(path).then((t) => live && setText(t.trim())).catch(() => live && setText(""));
-    return () => {
-      live = false;
-    };
-  }, [fs, path]);
-  if (text === null) return null;
+  // Not followed while open, because new text would replace what's being typed. Saving still keeps both versions.
+  const file = useTextFile(path, "submitted text", (t) => setText((t ?? "").trim()), false);
+  if (text === null) return file.error ? <p className="muted small">{file.error}</p> : null;
   return (
     <section>
       <h3>
@@ -449,8 +442,8 @@ function SubmittedText({ folder }: { folder: string }) {
         placeholder="Paste or write the full text you submitted, so you have a record of it. Saved when you click away."
         onSave={async (v) => {
           setText(v);
-          await mutate((f) => f.writeText(path, v ? v + "\n" : ""));
-          toast("Saved submitted text");
+          file.edit(v ? v + "\n" : "");
+          if (await file.flush()) toast("Saved submitted text");
         }}
       />
       <span className="muted small">Saved in grants/{folder}/submitted.md</span>

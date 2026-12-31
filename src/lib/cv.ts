@@ -15,7 +15,6 @@
 //
 // Each "## " heading is a section. Each "- " line is an entry; the part before " | " is the year.
 import { parseFrontmatter, stringifyFrontmatter } from "./frontmatter";
-import type { VaultFS } from "./fs/types";
 import type { Grant } from "./model";
 import { ME, isFor } from "./model";
 import type { WorkSample } from "./samples";
@@ -131,17 +130,6 @@ export function stringifyCv(cv: Cv): string {
     .map((s) => [`## ${s.title}`, ...s.entries.filter((e) => e.text.trim() || e.year.trim()).map((e) => `- ${e.year.trim() ? `${e.year.trim()} | ` : ""}${e.text.trim()}${e.source ? ` <!-- ${e.source} -->` : ""}`)].join("\n"))
     .join("\n\n");
   return stringifyFrontmatter(fm, body ? `\n${body}\n` : "", ["name", "location", "email", "website", "phone", "left_off"]);
-}
-
-export async function readCv(fs: VaultFS, client: string, fallbackName: string): Promise<Cv> {
-  const p = cvPath(client);
-  if (!(await fs.exists(p))) return blankCv(client, fallbackName);
-  return parseCv(await fs.readText(p), client, fallbackName);
-}
-
-export async function writeCv(fs: VaultFS, cv: Cv) {
-  await fs.mkdir("cv");
-  await fs.writeText(cvPath(cv.client), stringifyCv(cv));
 }
 
 /** Newest first; entries with no year go last, in the order they were typed. */

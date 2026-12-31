@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DraftFile } from "../src/lib/draftFile";
+import { TextFile } from "../src/lib/textFile";
 import { MemoryFS } from "../src/lib/fs/memory";
 import { todayISO } from "../src/lib/util";
 
@@ -9,12 +9,12 @@ const copy = `grants/a/drafts/01-story-other-version-${todayISO()}`;
 async function open(text = "first") {
   const fs = new MemoryFS();
   await fs.writeText(path, text);
-  const file = new DraftFile(fs, path);
+  const file = new TextFile(fs, path);
   expect(await file.load()).toBe(text);
   return { fs, file };
 }
 
-describe("drafts that change outside the app", () => {
+describe("files that change outside the app", () => {
   it("doesn't touch the file when nothing was typed", async () => {
     const { fs, file } = await open();
     await fs.writeText(path, "edited in Obsidian");
@@ -48,15 +48,16 @@ describe("drafts that change outside the app", () => {
     const { fs, file } = await open();
     await fs.writeText(path, "outside");
     expect(await file.load()).toBe("outside");
+    expect(await file.load()).toBeUndefined();
     file.edit("typed");
-    expect(await file.load()).toBeNull();
+    expect(await file.load()).toBeUndefined();
   });
 
   it("never writes over a file it can't read", async () => {
     const { fs, file } = await open();
     const read = fs.readText.bind(fs);
     fs.readText = () => Promise.reject(new Error("not downloaded yet"));
-    await expect(new DraftFile(fs, path).load()).rejects.toThrow("not downloaded");
+    await expect(new TextFile(fs, path).load()).rejects.toThrow("not downloaded");
     file.edit("typed");
     await expect(file.save()).rejects.toThrow("not downloaded");
     fs.readText = read;
@@ -66,11 +67,23 @@ describe("drafts that change outside the app", () => {
   });
 });
 
-describe("ordinary draft saving", () => {
+describe("other files", () => {
+  it("keeps the file ending on the other version", async () => {
+    const fs = new MemoryFS();
+    await fs.writeText("grants/a.b/budget.csv", "one");
+    const file = new TextFile(fs, "grants/a.b/budget.csv");
+    await file.load();
+    await fs.writeText("grants/a.b/budget.csv", "two");
+    file.edit("three");
+    expect(await file.save()).toBe(`grants/a.b/budget-other-version-${todayISO()}.csv`);
+  });
+});
+
+describe("ordinary saving", () => {
   it("makes the file for a new draft", async () => {
     const fs = new MemoryFS();
-    const file = new DraftFile(fs, path);
-    expect(await file.load()).toBe("");
+    const file = new TextFile(fs, path);
+    expect(await file.load()).toBeNull();
     file.edit("hello");
     expect(await file.save()).toBeNull();
     expect(await fs.readText(path)).toBe("hello");
