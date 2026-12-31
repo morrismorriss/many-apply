@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { markWrite, useLookups, useStore } from "../store";
+import { useEffect, useMemo, useState } from "react";
+import { useLookups, useStore } from "../store";
 import { ClientSelect, MenuButton, Modal } from "../components/ui";
+import { useTextFile } from "../components/useTextFile";
 import { askText, confirmAction } from "../components/dialogs";
 import {
   CV_SECTIONS,
@@ -15,9 +16,10 @@ import {
   cvPath,
   cvSuggestions,
   cvText,
-  readCv,
+  blankCv,
+  parseCv,
   sortEntries,
-  writeCv,
+  stringifyCv,
   type Cv,
   type CvSuggestion,
 } from "../lib/cv";
@@ -27,7 +29,6 @@ import { ME } from "../lib/model";
 import { slugify } from "../lib/util";
 
 export function CvBuilder() {
-  const fs = useStore((s) => s.fs!);
   const clientFilter = useStore((s) => s.clientFilter);
   const clients = useStore((s) => s.data!.clients);
   const toast = useStore((s) => s.toast);
@@ -40,56 +41,43 @@ export function CvBuilder() {
   const [client, setClient] = useState(clientFilter || ME);
   const [cv, setCvState] = useState<Cv | null>(null);
   const [filling, setFilling] = useState(false);
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pending = useRef<Cv | null>(null);
-
   const [lastFilter, setLastFilter] = useState(clientFilter);
   if (clientFilter !== lastFilter) {
     setLastFilter(clientFilter);
-    if (clientFilter) setClient(clientFilter);
+    if (clientFilter && clientFilter !== client) {
+      setClient(clientFilter);
+      setCvState(null);
+    }
   }
 
-  const flush = async () => {
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = null;
-    const next = pending.current;
-    pending.current = null;
-    if (!next) return;
-    markWrite();
-    await writeCv(fs, next).catch((e) => toast(`Couldn't save the CV: ${errorText(e)}`, "error"));
-  };
-
-  useEffect(() => {
-    let live = true;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- show Loading instead of the last client's CV
-    setCvState(null);
+  // Counts each time the CV is read from its file, so awards are checked against it.
+  const [reads, setReads] = useState(0);
+  const file = useTextFile(cvPath(client), "CV", (t) => {
     const name = clients.find((c) => c.slug === client)?.fm.name ?? clientName(client);
-    void readCv(fs, client, name).then((c) => live && setCvState(c));
-    return () => {
-      live = false;
-      void flush();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only for another client or vault, not when names or awards change
-  }, [fs, client]);
+    setCvState(t === null ? blankCv(client, name) : parseCv(t, client, name));
+    setReads((n) => n + 1);
+  });
+  const chooseClient = (c: string) => {
+    if (c === client) return;
+    setClient(c);
+    setCvState(null);
+  };
 
   const setCv = (next: Cv) => {
     setCvState(next);
-    pending.current = next;
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => void flush(), 600);
+    file.edit(stringifyCv(next));
   };
 
   // Awarded applications go on the CV by themselves: when it opens, and whenever an award changes.
-  const loadedFor = cv?.client ?? null;
   useEffect(() => {
     if (!cv) return;
     const next = syncAwards(cv, grants, funderName, clientName);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- also saves the CV file, which can't happen while rendering
     if (next !== cv) setCv(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- not on every edit to the CV itself
-  }, [loadedFor, grants, funders, clients]);
+  }, [reads, grants, funders, clients]);
 
-  if (!cv) return <div className="page"><p className="muted">Loading…</p></div>;
+  if (!cv) return <div className="page"><p className="muted">{file.error || "Loading…"}</p></div>;
 
   const setSection = (i: number, patch: Partial<Cv["sections"][number]>) =>
     setCv({ ...cv, sections: cv.sections.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
@@ -103,7 +91,7 @@ export function CvBuilder() {
   const missing = CV_SECTIONS.filter((t) => !cv.sections.some((s) => s.title.toLowerCase() === t.toLowerCase()));
 
   const saveToLibrary = async () => {
-    await flush();
+    await file.flush();
     const md = cvMarkdown(cv);
     const path = `${client}/cv.md`;
     const existing = library.find((i) => i.path === path);
@@ -129,7 +117,7 @@ export function CvBuilder() {
           <div className="sub">An artist CV for each client, filled in from what Many Apply already knows. Saved as <code>{cvPath(client)}</code>.</div>
         </div>
         <span className="spacer" />
-        <ClientSelect className="select" style={{ width: "auto", maxWidth: 200 }} value={client} onChange={(c) => { void flush(); setClient(c); }} />
+        <ClientSelect className="select" style={{ width: "auto", maxWidth: 200 }} value={client} onChange={chooseClient} />
         <button className="btn" onClick={() => setFilling(true)} title="Awarded applications are added by themselves">Add work samples…</button>
         <MenuButton
           label="Export"

@@ -15,8 +15,9 @@ What's new in Many Apply, newest version first. Each section becomes the notes o
 ### Fixed
 
 - On Linux with NVIDIA graphics, the app could open to a blank or flickering window. The README explains how to turn the fix off.
-- Opening a draft in Many Apply could undo edits you'd made to it elsewhere, such as in Obsidian or on another computer. The editor now picks up those edits. If you've typed here too, both versions are kept.
-- A draft that can't be read says so, instead of opening blank.
+- Opening a draft in Many Apply could undo edits you'd made to it elsewhere, such as in Obsidian or on another computer. The editor now picks up those edits. If you've typed here too, both versions are kept. Budgets, CVs and submitted text work the same way.
+- A draft or budget that can't be read says so. It used to open blank, and could then replace the real one.
+- Notes on Library answers, work samples and documents could show old text after a small edit elsewhere, then save it over the new text.
 - Typing something that isn't a number into an amount saved 0 or cleared it. The old amount now stays. You can also type 5k for 5,000.
 
 ## 0.10.2 (2026-12-26)

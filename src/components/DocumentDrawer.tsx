@@ -104,7 +104,7 @@ export function DocumentDrawer({ path }: { path: string }) {
           style={{ minHeight: 120 }}
           placeholder="Who signed it, where the original is, what it covers. Avoid typing full ID or account numbers here."
           defaultValue={d.body}
-          key={d.path + d.body.length}
+          key={d.path + d.body}
           onBlur={(e) => e.target.value !== d.body && save({ ...d, body: e.target.value })}
         />
       </section>

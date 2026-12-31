@@ -67,7 +67,7 @@ export function LibraryDrawer({ path }: { path: string }) {
           className="textarea"
           style={{ minHeight: 260, fontFamily: "var(--font-serif)", fontSize: 15.5, lineHeight: 1.65 }}
           defaultValue={item.body}
-          key={item.path + item.body.length}
+          key={item.path + item.body}
           onBlur={(e) => e.target.value !== item.body && save({ ...item, body: e.target.value })}
         />
       </section>

@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLookups, useStore } from "../store";
 import { blankLine, budgetAsTable, libraryBudgetFile, libraryBudgetName, budgetTotals, lineAmount, parseBudgetCsv, stringifyBudgetCsv } from "../lib/budget";
 import type { BudgetLine } from "../lib/model";
 import { copyToClipboard, pickFile, saveFile } from "../lib/platform";
-import { debounce, fmtMoney, slugify, typedNumber } from "../lib/util";
+import { fmtMoney, slugify, typedNumber } from "../lib/util";
 import { confirmAction } from "../components/dialogs";
 import { MenuButton, Modal } from "../components/ui";
+import { useTextFile } from "../components/useTextFile";
 import type { Grant } from "../lib/model";
 import { setPref } from "../lib/platform";
 
@@ -24,7 +25,6 @@ export function BudgetBuilder({ folder = "", file = "" }: { folder?: string; fil
   const { client } = useLookups();
   const [lines, setLines] = useState<BudgetLine[] | null>(null);
   const [exists, setExists] = useState(false);
-  const [saved, setSaved] = useState(true);
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [overIdx, setOverIdx] = useState<number | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -34,28 +34,11 @@ export function BudgetBuilder({ folder = "", file = "" }: { folder?: string; fil
   const budgetName = libraryBudgetName(file);
   const categories = data.settings.categories;
 
-  useEffect(() => {
-    fs.readText(path)
-      .then((t) => {
-        setExists(true);
-        const l = parseBudgetCsv(t);
-        setLines(l.length ? l : [blankLine()]);
-      })
-      .catch(() => {
-        setExists(false);
-        setLines([blankLine()]);
-      });
-  }, [fs, path]);
-
-  const persist = useMemo(
-    () =>
-      debounce(async (l: BudgetLine[]) => {
-        await fs.writeText(path, stringifyBudgetCsv(l));
-        setExists(true);
-        setSaved(true);
-      }, 500),
-    [fs, path],
-  );
+  const budget = useTextFile(path, "budget", (t) => {
+    setExists(t !== null);
+    const l = t === null ? [] : parseBudgetCsv(t);
+    setLines(l.length ? l : [blankLine()]);
+  });
 
   useEffect(() => {
     if (!focusId) return;
@@ -66,12 +49,12 @@ export function BudgetBuilder({ folder = "", file = "" }: { folder?: string; fil
   }, [focusId, lines]);
 
   if (folder && !g) return <div className="page"><p className="muted">This application isn't in the vault.</p></div>;
-  if (!lines) return <div className="page"><p className="muted">Loading…</p></div>;
+  if (!lines) return <div className="page"><p className="muted">{budget.error || "Loading…"}</p></div>;
 
   const change = (next: BudgetLine[]) => {
     setLines(next);
-    setSaved(false);
-    persist(next);
+    setExists(true);
+    budget.edit(stringifyBudgetCsv(next));
   };
   const setLine = (id: string, patch: Partial<BudgetLine>) => change(lines.map((l) => (l.id === id ? { ...l, ...patch } : l)));
   const addAfter = (i: number) => {
@@ -137,7 +120,7 @@ export function BudgetBuilder({ folder = "", file = "" }: { folder?: string; fil
           )}
           <h1>{g ? "Budget" : budgetName}</h1>
           <div className="sub">
-            {g ? null : "Not tied to an application. "}Saved as <code>{path}</code> · {saved ? "Saved" : "Saving…"}
+            {g ? null : "Not tied to an application. "}Saved as <code>{path}</code> · {budget.saved ? "Saved" : "Saving…"}
           </div>
         </div>
         <span className="spacer" />

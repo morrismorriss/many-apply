@@ -1,19 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useLookups, useStore } from "../store";
 import { createLibraryItem, parseQuestions, recordUsedIn } from "../lib/vault";
-import { DraftFile } from "../lib/draftFile";
-import { errorText } from "../lib/platform";
-import { basename, isSafeSegment, safeDraftPath } from "../lib/fs/types";
+import { isSafeSegment, safeDraftPath } from "../lib/fs/types";
 import { itemsForClient, searchLibrary, suggestFor } from "../lib/library";
-import { debounce, fmtMoney, wordCount } from "../lib/util";
+import { fmtMoney, wordCount } from "../lib/util";
 import { Modal, WordMeter } from "../components/ui";
+import { useTextFile } from "../components/useTextFile";
 import { askText } from "../components/dialogs";
 import type { LibraryItem } from "../lib/model";
 
 export function DraftEditor({ folder, draft }: { folder: string; draft: string }) {
-  const fs = useStore((s) => s.fs!);
   const g = useStore((s) => s.data?.grants.find((x) => x.folder === folder));
-  const data = useStore((s) => s.data);
   const library = useStore((s) => s.data!.library);
   const go = useStore((s) => s.go);
   const openDrawer = useStore((s) => s.openDrawer);
@@ -21,8 +18,6 @@ export function DraftEditor({ folder, draft }: { folder: string; draft: string }
   const toast = useStore((s) => s.toast);
   const { client } = useLookups();
   const [text, setText] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState("");
-  const [saved, setSaved] = useState(true);
   const [showLib, setShowLib] = useState(false);
   const [showFields, setShowFields] = useState(false);
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -31,51 +26,12 @@ export function DraftEditor({ folder, draft }: { folder: string; draft: string }
 
   const q = useMemo(() => (g ? parseQuestions(g.body).find((x) => x.draft === safeDraft) : undefined), [g, safeDraft]);
 
-  const file = useMemo(() => (path ? new DraftFile(fs, path) : null), [fs, path]);
-
-  // Read the draft when it opens, and again when the vault reloads because something changed outside the app.
-  useEffect(() => {
-    if (!file) return;
-    let live = true;
-    file
-      .load()
-      .then((t) => {
-        if (!live || t === null) return;
-        setText(t);
-        setLoadError("");
-      })
-      .catch((e) => live && setLoadError(errorText(e)));
-    return () => {
-      live = false;
-    };
-  }, [file, data]);
-
-  const flush = useCallback(async () => {
-    if (!file) return;
-    try {
-      const kept = await file.save();
-      setSaved(true);
-      if (kept) toast(`This draft was also changed outside Many Apply. That version is kept as ${basename(kept)}, in the application's drafts folder.`, "warn");
-    } catch (e) {
-      toast(`Couldn't save the draft: ${errorText(e)}`, "error");
-    }
-  }, [file, toast]);
-  const saveSoon = useMemo(() => debounce(() => void flush(), 600), [flush]);
+  const file = useTextFile(path, "draft", (t) => setText(t ?? ""));
 
   const change = (next: string) => {
     setText(next);
-    setSaved(false);
-    file?.edit(next);
-    saveSoon();
+    file.edit(next);
   };
-
-  // Save anything still unsaved on the way out.
-  useEffect(
-    () => () => {
-      void flush().then(() => useStore.getState().reload());
-    },
-    [flush],
-  );
 
   if (!g) return <div className="page"><p className="muted">This application isn't in the vault.</p></div>;
   if (!path) return <div className="page"><p className="muted">This draft link points outside the application's drafts folder, so it can't be opened.</p></div>;
@@ -127,7 +83,7 @@ export function DraftEditor({ folder, draft }: { folder: string; draft: string }
           ← {g.fm.title}
         </button>
         <span className="grow" />
-        <span className="muted small">{saved ? "Saved" : "Saving…"}</span>
+        <span className="muted small">{file.saved ? "Saved" : "Saving…"}</span>
         <button className="btn small" onClick={() => setShowFields(!showFields)} disabled={!fields.length} title={fields.length ? "" : "Fill in the client profile first"}>
           Insert field ▾
         </button>
@@ -168,7 +124,7 @@ export function DraftEditor({ folder, draft }: { folder: string; draft: string }
           </div>
         </div>
         {text === null ? (
-          <p className="muted">{loadError ? `Couldn't open this draft: ${loadError}. The file hasn't been changed.` : "Loading…"}</p>
+          <p className="muted">{file.error || "Loading…"}</p>
         ) : (
           <textarea
             ref={ref}

@@ -15,6 +15,7 @@ src/
   lib/fs/             one filesystem interface: tauri.ts (desktop) and memory.ts (browser preview and tests)
   lib/platform.ts     desktop-only things (dialogs, keychain, links), with browser fallbacks
   components/         drawers, tables, inline editors; shared controls are in ui.tsx
+                      useTextFile.ts opens a file for editing without losing changes made elsewhere: use it for any new editor
   screens/            one file per screen
   styles/app.css      all styles, with themes as CSS variables
 src-tauri/            Rust shell
