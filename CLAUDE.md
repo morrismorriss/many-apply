@@ -12,6 +12,7 @@ src/
   store.ts            app state and actions (zustand); screens change the vault through here
   lib/                logic with no UI: vault files, parsing, stats, CSV import, budgets, CV, Todoist, feeds
   lib/vault.ts        reads and writes the vault
+  lib/guard.ts        merges a save with changes made to the same file outside the app (merge.ts)
   lib/fs/             one filesystem interface: tauri.ts (desktop) and memory.ts (browser preview and tests)
   lib/platform.ts     desktop-only things (dialogs, keychain, links), with browser fallbacks
   components/         drawers, tables, inline editors; shared controls are in ui.tsx
