@@ -1,7 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLookups, useStore } from "../store";
-import { createLibraryItem, parseQuestions, readDraft, recordUsedIn } from "../lib/vault";
-import { isSafeSegment, safeDraftPath } from "../lib/fs/types";
+import { createLibraryItem, parseQuestions, recordUsedIn } from "../lib/vault";
+import { DraftFile } from "../lib/draftFile";
+import { errorText } from "../lib/platform";
+import { basename, isSafeSegment, safeDraftPath } from "../lib/fs/types";
 import { itemsForClient, searchLibrary, suggestFor } from "../lib/library";
 import { debounce, fmtMoney, wordCount } from "../lib/util";
 import { Modal, WordMeter } from "../components/ui";
@@ -11,6 +13,7 @@ import type { LibraryItem } from "../lib/model";
 export function DraftEditor({ folder, draft }: { folder: string; draft: string }) {
   const fs = useStore((s) => s.fs!);
   const g = useStore((s) => s.data?.grants.find((x) => x.folder === folder));
+  const data = useStore((s) => s.data);
   const library = useStore((s) => s.data!.library);
   const go = useStore((s) => s.go);
   const openDrawer = useStore((s) => s.openDrawer);
@@ -18,6 +21,7 @@ export function DraftEditor({ folder, draft }: { folder: string; draft: string }
   const toast = useStore((s) => s.toast);
   const { client } = useLookups();
   const [text, setText] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState("");
   const [saved, setSaved] = useState(true);
   const [showLib, setShowLib] = useState(false);
   const [showFields, setShowFields] = useState(false);
@@ -27,30 +31,50 @@ export function DraftEditor({ folder, draft }: { folder: string; draft: string }
 
   const q = useMemo(() => (g ? parseQuestions(g.body).find((x) => x.draft === safeDraft) : undefined), [g, safeDraft]);
 
+  const file = useMemo(() => (path ? new DraftFile(fs, path) : null), [fs, path]);
+
+  // Read the draft when it opens, and again when the vault reloads because something changed outside the app.
   useEffect(() => {
-    void readDraft(fs, folder, draft).then(setText);
-  }, [fs, folder, draft]);
+    if (!file) return;
+    let live = true;
+    file
+      .load()
+      .then((t) => {
+        if (!live || t === null) return;
+        setText(t);
+        setLoadError("");
+      })
+      .catch((e) => live && setLoadError(errorText(e)));
+    return () => {
+      live = false;
+    };
+  }, [file, data]);
 
-  const save = useMemo(
-    () =>
-      debounce(async (t: string) => {
-        if (!path) return;
-        await fs.writeText(path, t);
-        setSaved(true);
-      }, 600),
-    [fs, path],
-  );
+  const flush = useCallback(async () => {
+    if (!file) return;
+    try {
+      const kept = await file.save();
+      setSaved(true);
+      if (kept) toast(`This draft was also changed outside Many Apply. That version is kept as ${basename(kept)}, in the application's drafts folder.`, "warn");
+    } catch (e) {
+      toast(`Couldn't save the draft: ${errorText(e)}`, "error");
+    }
+  }, [file, toast]);
+  const saveSoon = useMemo(() => debounce(() => void flush(), 600), [flush]);
 
-  // Flush on unmount
-  const latest = useRef<string | null>(null);
-  useLayoutEffect(() => {
-    latest.current = text;
-  }, [text]);
+  const change = (next: string) => {
+    setText(next);
+    setSaved(false);
+    file?.edit(next);
+    saveSoon();
+  };
+
+  // Save anything still unsaved on the way out.
   useEffect(
     () => () => {
-      if (path && latest.current !== null) void fs.writeText(path, latest.current).then(() => useStore.getState().reload());
+      void flush().then(() => useStore.getState().reload());
     },
-    [fs, path],
+    [flush],
   );
 
   if (!g) return <div className="page"><p className="muted">This application isn't in the vault.</p></div>;
@@ -67,9 +91,7 @@ export function DraftEditor({ folder, draft }: { folder: string; draft: string }
     const before = t.slice(0, start);
     const pad = before && !before.endsWith("\n\n") ? (before.endsWith("\n") ? "\n" : "\n\n") : "";
     const next = before + pad + snippet.trim() + "\n" + t.slice(end);
-    setText(next);
-    setSaved(false);
-    save(next);
+    change(next);
     setTimeout(() => {
       el?.focus();
       const pos = (before + pad + snippet.trim() + "\n").length;
@@ -146,7 +168,7 @@ export function DraftEditor({ folder, draft }: { folder: string; draft: string }
           </div>
         </div>
         {text === null ? (
-          <p className="muted">Loading…</p>
+          <p className="muted">{loadError ? `Couldn't open this draft: ${loadError}. The file hasn't been changed.` : "Loading…"}</p>
         ) : (
           <textarea
             ref={ref}
@@ -154,11 +176,7 @@ export function DraftEditor({ folder, draft }: { folder: string; draft: string }
             autoFocus
             value={text}
             placeholder="Start writing…"
-            onChange={(e) => {
-              setText(e.target.value);
-              setSaved(false);
-              save(e.target.value);
-            }}
+            onChange={(e) => change(e.target.value)}
             onInput={(e) => {
               const el = e.currentTarget;
               el.style.height = "auto";
