@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type { VaultFS } from "./lib/fs/types";
 import { MemoryFS } from "./lib/fs/memory";
 import { TauriFS } from "./lib/fs/tauri";
+import { VaultGuard } from "./lib/guard";
 import { PAIRING_KEY, errorText, getPref, isTauri, setPref, setSecret } from "./lib/platform";
 import { sampleVault } from "./lib/sample";
 import {
@@ -132,13 +133,14 @@ interface State {
 }
 
 let unwatch: (() => void) | null = null;
+let guard: VaultGuard | null = null;
 let lastOwnWrite = 0;
 let toastId = 0;
 
 let reloadSeq = 0;
 
-/** Note a write the app made itself, so the folder watcher doesn't reload for it. */
-export function markWrite() {
+/** Note a change the app made itself, so the folder watcher doesn't reload for the media files and folders in it. */
+function markWrite() {
   lastOwnWrite = Date.now();
 }
 
@@ -229,14 +231,37 @@ export const useStore = create<State>((set, get) => {
     return r.projectId;
   };
 
+  // A save found edits made outside the app and kept them: show them, once the save itself has finished.
+  const reloadSoon = debounce(() => void get().reload(), 300);
+  const onMerge = (_path: string, kept: string | null) => {
+    if (kept)
+      get().toast(`This was also changed outside Many Apply. Your change is saved, and the other version is in the vault as ${kept}.`, "warn");
+    reloadSoon();
+  };
+
+  /** Save one record, saying so if it can't be saved. */
+  const saveRecord = async (write: (fs: VaultFS) => Promise<void>): Promise<boolean> => {
+    markWrite();
+    try {
+      await write(get().fs!);
+      return true;
+    } catch (e) {
+      get().toast(`Couldn't save: ${errorText(e)}`, "error");
+      return false;
+    }
+  };
+
   /** Open a vault. On failure, keep whatever was open before and report why. Returns true on success. */
   const attach = async (fs: VaultFS): Promise<boolean> => {
     const prev = { fs: get().fs, data: get().data };
     set({ loading: true, error: null });
     let data: VaultData;
+    const nextGuard = new VaultGuard(fs, onMerge);
     try {
       await initVault(fs);
-      data = await loadVault(fs);
+      const loaded = await nextGuard.load(loadVault);
+      loaded.commit();
+      data = loaded.data;
     } catch (e) {
       const why = errorText(e);
       set({
@@ -251,16 +276,23 @@ export const useStore = create<State>((set, get) => {
     unwatch?.();
     unwatch = null;
     folderAliases.clear();
+    guard = nextGuard;
     set({ fs, data, loading: false, drawer: null, route: { screen: "dashboard" } });
     const saved = getPref("clientFilter") ?? "";
     if (saved && !data.clients.some((c) => c.slug === saved)) set({ clientFilter: "" });
     try {
-      unwatch = await fs.watch(
-        debounce(() => {
-          if (Date.now() - lastOwnWrite < 1500) return;
-          void get().reload();
-        }, 500),
-      );
+      let changed = new Set<string>();
+      const check = debounce(async () => {
+        const paths = [...changed];
+        changed = new Set();
+        const text = paths.filter((p) => /\.(md|csv)$/i.test(p));
+        const otherChange = text.length < paths.length && Date.now() - lastOwnWrite >= 1500;
+        if (otherChange || (await nextGuard.changedOutside(text))) void get().reload();
+      }, 500);
+      unwatch = await fs.watch((paths) => {
+        for (const p of paths) changed.add(p);
+        check();
+      });
     } catch (e) {
       // Watching is a nice-to-have; the vault still works without it.
       console.warn("Folder watching unavailable:", errorText(e));
@@ -340,8 +372,17 @@ export const useStore = create<State>((set, get) => {
       if (!fs) return;
       // When reloads overlap, only the newest result is kept, so a slow older read can't undo a newer change.
       const seq = ++reloadSeq;
-      const data = await loadVault(fs);
-      if (seq === reloadSeq && get().fs === fs) set({ data });
+      const g = guard!;
+      // Read again if the app saved something meanwhile, so the screen doesn't step back to before it.
+      for (let tries = 0; tries < 3; tries++) {
+        const before = g.writes;
+        const { data, commit } = await g.load(loadVault);
+        if (seq !== reloadSeq || get().fs !== fs) return;
+        if (g.writes !== before && tries < 2) continue;
+        commit();
+        set({ data });
+        return;
+      }
     },
     go(route) {
       set({ route });
@@ -398,6 +439,8 @@ export const useStore = create<State>((set, get) => {
         try {
           const next = await saveGrant(fs, fn(g));
           replaceGrant(current, next);
+          // Renaming the folder also updates the Library and samples that point at it.
+          if (next.folder !== current) reloadSoon();
           writeIcs();
           return next;
         } catch (e) {
@@ -514,13 +557,11 @@ export const useStore = create<State>((set, get) => {
     },
 
     async saveFunder(f) {
-      markWrite();
-      await writeFunder(get().fs!, f);
+      await saveRecord((fs) => writeFunder(fs, f));
       await get().reload();
     },
     async saveClient(c) {
-      markWrite();
-      await writeClient(get().fs!, c);
+      await saveRecord((fs) => writeClient(fs, c));
       await get().reload();
     },
     async addClient(name) {
@@ -530,8 +571,7 @@ export const useStore = create<State>((set, get) => {
       return r.slug;
     },
     async saveDonor(d) {
-      markWrite();
-      await writeDonor(get().fs!, d);
+      if (!(await saveRecord((fs) => writeDonor(fs, d)))) return;
       const data = get().data!;
       set({ data: { ...data, donors: data.donors.map((x) => (x.slug === d.slug ? d : x)) } });
     },
@@ -579,20 +619,17 @@ export const useStore = create<State>((set, get) => {
       });
     },
     async saveLibrary(item) {
-      markWrite();
-      await writeLibrary(get().fs!, item);
+      if (!(await saveRecord((fs) => writeLibrary(fs, item)))) return;
       const d = get().data!;
       set({ data: { ...d, library: d.library.map((x) => (x.path === item.path ? item : x)) } });
     },
     async saveSample(sample) {
-      markWrite();
-      await writeSample(get().fs!, sample);
+      if (!(await saveRecord((fs) => writeSample(fs, sample)))) return;
       const d = get().data!;
       set({ data: { ...d, samples: d.samples.map((x) => (x.path === sample.path ? sample : x)) } });
     },
     async saveDocument(doc) {
-      markWrite();
-      await writeDocument(get().fs!, doc);
+      if (!(await saveRecord((fs) => writeDocument(fs, doc)))) return;
       const d = get().data!;
       set({ data: { ...d, documents: d.documents.map((x) => (x.path === doc.path ? doc : x)) } });
     },

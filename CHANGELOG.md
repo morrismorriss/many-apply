@@ -18,6 +18,8 @@ What's new in Many Apply, newest version first. Each section becomes the notes o
 - Opening a draft in Many Apply could undo edits you'd made to it elsewhere, such as in Obsidian or on another computer. The editor now picks up those edits. If you've typed here too, both versions are kept. Budgets, CVs and submitted text work the same way.
 - A draft or budget that can't be read says so. It used to open blank, and could then replace the real one.
 - Notes on Library answers, work samples and documents could show old text after a small edit elsewhere, then save it over the new text.
+- Editing an application, client, funder, donor, Library answer, work sample or document could undo a change made to the same file elsewhere moments before. Both changes are now kept. If you changed the same field in both places, your change in the app is saved and the other version goes in the vault's trash folder.
+- Changes made elsewhere right after you saved something in the app now show up. They used to be missed until the next change.
 - Typing something that isn't a number into an amount saved 0 or cleared it. The old amount now stays. You can also type 5k for 5,000.
 
 ## 0.10.2 (2026-12-26)
