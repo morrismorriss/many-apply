@@ -15,6 +15,8 @@ What's new in Many Apply, newest version first. Each section becomes the notes o
 ### Fixed
 
 - On Linux with NVIDIA graphics, the app could open to a blank or flickering window. The README explains how to turn the fix off.
+- Opening a draft in Many Apply could undo edits you'd made to it elsewhere, such as in Obsidian or on another computer. The editor now picks up those edits. If you've typed here too, both versions are kept.
+- A draft that can't be read says so, instead of opening blank.
 
 ## 0.10.2 (2026-12-26)
 

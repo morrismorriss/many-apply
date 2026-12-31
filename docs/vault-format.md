@@ -53,6 +53,7 @@ Draft: drafts/02-short-answer.md
 ```
 
 - A question is a `###` heading under `## Questions`. A limit in brackets at the end, in words or characters, drives the meter. A `Draft:` line points at the draft file.
+- If a draft is edited in the app and somewhere else at the same time, the app saves its own text and keeps the other version beside it as `drafts/<name>-other-version-<date>.md`.
 - `series` groups the applications to one annual opportunity. It is the same on every year's file, so old files with no `series` still group by client, funder and title once the year is taken out. `recurrence: annual` lets the app project the next deadline a year on; the date is a reminder, not a replacement for the funder's page. "Start next cycle" writes both, carries the questions and notes, and copies the drafts and `budget.csv` into the new folder.
 - Any other frontmatter keys (for example, extra columns kept from an import) are preserved and shown in the drawer.
 - When status changes to `submitted`, `awarded` or `declined`, the app fills in `submitted_on` or `decision_on` with today's date if they're empty.
