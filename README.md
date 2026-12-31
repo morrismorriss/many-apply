@@ -17,6 +17,23 @@ Download the latest build from [Releases](../../releases). v1 builds are unsigne
 - **Windows:** run the `.msi` or `.exe`. If SmartScreen appears, click **More info → Run anyway**.
 - **Linux:** use the `.AppImage` (make it executable) or the `.deb`.
 
+### Blank window on Linux?
+
+On some computers, mostly with NVIDIA graphics, the window can open blank or flicker. When Many Apply finds NVIDIA's own driver, it works around this by setting two environment variables as it starts: `WEBKIT_DISABLE_DMABUF_RENDERER=1` and `__NV_DISABLE_EXPLICIT_SYNC=1`. The first one makes drawing a little slower. Any value you've set yourself is left alone.
+
+- **To turn the workaround off,** start the app from a terminal with both set to `0`. For an installed `.deb` or `.rpm`:
+
+  ```bash
+  WEBKIT_DISABLE_DMABUF_RENDERER=0 __NV_DISABLE_EXPLICIT_SYNC=0 many-apply
+  ```
+
+  For the AppImage, put its file name in place of `many-apply`.
+- **If your window is blank and you don't have NVIDIA graphics,** try the workaround by hand:
+
+  ```bash
+  WEBKIT_DISABLE_DMABUF_RENDERER=1 many-apply
+  ```
+
 On first launch, choose a folder for your vault (an empty folder is fine), or explore with sample data.
 
 ## What's in it

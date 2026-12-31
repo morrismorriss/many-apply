@@ -19,6 +19,7 @@ src/
   styles/app.css      all styles, with themes as CSS variables
 src-tauri/            Rust shell
   src/lib.rs          commands: keychain, opening links and files, fetching feeds
+  src/linux_graphics.rs   blank-window workaround for Linux with NVIDIA graphics
   src/bridge.rs       local listener for the browser extension (127.0.0.1:47321, needs a pairing code)
   capabilities/       what the web side is allowed to do
 extension/            browser extension (Chrome and Firefox, one source)
