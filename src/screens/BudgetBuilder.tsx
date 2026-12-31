@@ -3,7 +3,7 @@ import { useLookups, useStore } from "../store";
 import { blankLine, budgetAsTable, libraryBudgetFile, libraryBudgetName, budgetTotals, lineAmount, parseBudgetCsv, stringifyBudgetCsv } from "../lib/budget";
 import type { BudgetLine } from "../lib/model";
 import { copyToClipboard, pickFile, saveFile } from "../lib/platform";
-import { debounce, fmtMoney, slugify } from "../lib/util";
+import { debounce, fmtMoney, slugify, typedNumber } from "../lib/util";
 import { confirmAction } from "../components/dialogs";
 import { MenuButton, Modal } from "../components/ui";
 import type { Grant } from "../lib/model";
@@ -394,9 +394,8 @@ function NumIn({ value, onChange, width, placeholder, onKeyDown }: {
 }) {
   const [v, setV] = useState(value === null ? "" : String(value));
   useEffect(() => {
-    const cur = v.trim() === "" ? null : Number(v.replace(/[^0-9.-]/g, ""));
     // eslint-disable-next-line react-hooks/set-state-in-effect -- keeps half-typed numbers like "1." unless the value changed elsewhere
-    if (cur !== value) setV(value === null ? "" : String(value));
+    if (typedNumber(v) !== value) setV(value === null ? "" : String(value));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the saved value changes, not on each keystroke
   }, [value]);
   return (
@@ -408,10 +407,10 @@ function NumIn({ value, onChange, width, placeholder, onKeyDown }: {
       placeholder={placeholder}
       onChange={(e) => {
         setV(e.target.value);
-        const s = e.target.value.replace(/[^0-9.-]/g, "");
-        const n = s === "" ? null : Number(s);
-        onChange(n === null || isNaN(n) ? null : n);
+        const n = typedNumber(e.target.value);
+        if (n !== undefined && n !== value) onChange(n);
       }}
+      onBlur={() => setV(value === null ? "" : String(value))}
       onKeyDown={onKeyDown}
     />
   );

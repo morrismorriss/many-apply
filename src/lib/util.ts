@@ -101,6 +101,17 @@ export function parseNumber(v: unknown): number | null {
   return neg ? -n : n;
 }
 
+/**
+ * An amount someone typed: null when it's empty, undefined when it isn't one clear number ("tbd", "5-10"),
+ * so the caller can keep the old amount instead of saving a wrong one.
+ */
+export function typedNumber(v: string): number | null | undefined {
+  if (!v.trim()) return null;
+  const s = v.replace(/,/g, "").replace(/(\d)\s+(?=\d{3}(?!\d))/g, "$1");
+  if (s.match(/\d*\.?\d+/g)?.length !== 1) return undefined;
+  return parseNumber(s) ?? undefined;
+}
+
 export function wordCount(text: string): number {
   const stripped = text
     .replace(/^---[\s\S]*?---/, "")

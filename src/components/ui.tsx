@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties
 import { createPortal } from "react-dom";
 import { STATUS_LABEL, clientsOf, type Grant, type Status } from "../lib/model";
 import { useLookups, useStore } from "../store";
-import { daysUntil, fmtDate, fmtMoney } from "../lib/util";
+import { daysUntil, fmtDate, fmtMoney, typedNumber } from "../lib/util";
 import { askText } from "./dialogs";
 
 export function statusColor(s: Status) {
@@ -330,10 +330,10 @@ export function InlineNumber({ value, onSave, placeholder, prefix }: {
         placeholder={placeholder}
         onChange={(e) => setV(e.target.value)}
         onBlur={() => {
-          const n = v.trim() === "" ? null : Number(v.replace(/[^0-9.-]/g, ""));
-          const next = n === null || isNaN(n) ? null : n;
-          if (next !== value) onSave(next);
-          setV(fmt(next));
+          // Untouched, or not a number: put back what was there.
+          const next = v === fmt(value) ? value : typedNumber(v);
+          if (next !== undefined && next !== value) onSave(next);
+          setV(fmt(next === undefined ? value : next));
         }}
         onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
       />
