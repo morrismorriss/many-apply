@@ -21,6 +21,7 @@ export function useBlobUrl(path: string, mime: string, on = true, version = 0): 
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- stop showing the last file before reading this one
     setUrl(null);
     setFailed(false);
     if (!fs || !path || !mime || !on) return;

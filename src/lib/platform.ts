@@ -183,7 +183,7 @@ export async function fetchFeedText(url: string): Promise<string> {
     return await r.text();
   } catch (e) {
     // Most feeds block browser pages from reading them (CORS). The desktop app doesn't have that limit.
-    throw new Error(`Couldn't read it in the browser preview (${errorText(e)}). Feeds load in the desktop app.`);
+    throw new Error(`Couldn't read it in the browser preview (${errorText(e)}). Feeds load in the desktop app.`, { cause: e });
   }
 }
 

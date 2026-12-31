@@ -54,7 +54,8 @@ export async function flush() {
   let sent = 0;
   for (const g of queue) {
     try {
-      const { queuedAt, ...grant } = g;
+      const grant = { ...g };
+      delete grant.queuedAt;
       await send(grant, code);
       sent++;
     } catch (e) {

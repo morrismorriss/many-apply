@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLookups, useStore } from "../store";
 import { createLibraryItem, parseQuestions, readDraft, recordUsedIn } from "../lib/vault";
 import { isSafeSegment, safeDraftPath } from "../lib/fs/types";
@@ -43,7 +43,9 @@ export function DraftEditor({ folder, draft }: { folder: string; draft: string }
 
   // Flush on unmount
   const latest = useRef<string | null>(null);
-  latest.current = text;
+  useLayoutEffect(() => {
+    latest.current = text;
+  }, [text]);
   useEffect(
     () => () => {
       if (path && latest.current !== null) void fs.writeText(path, latest.current).then(() => useStore.getState().reload());

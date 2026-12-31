@@ -42,7 +42,7 @@ const HEADER_ALIASES: Record<string, (typeof BUDGET_COLUMNS)[number]> = {
 
 /** Parse budget.csv (or any budget CSV, matching common header names). Skips a TOTAL row. */
 export function parseBudgetCsv(text: string): BudgetLine[] {
-  const parsed = Papa.parse<Record<string, string>>(text.replace(/^﻿/, ""), {
+  const parsed = Papa.parse<Record<string, string>>(text.replace(/^\uFEFF/, ""), {
     header: true,
     skipEmptyLines: true,
   });

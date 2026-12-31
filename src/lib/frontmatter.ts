@@ -5,13 +5,13 @@ export interface Parsed<T = Record<string, unknown>> {
   body: string;
 }
 
-const FM_RE = /^﻿?---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/;
+const FM_RE = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/;
 
 /** Split a markdown file into YAML frontmatter and body. Tolerates missing frontmatter. */
 export function parseFrontmatter<T = Record<string, unknown>>(text: string): Parsed<T> {
   const m = FM_RE.exec(text);
   if (!m) return { data: {} as T, body: text };
-  let data: unknown = {};
+  let data: unknown;
   try {
     data = YAML.parse(m[1]) ?? {};
   } catch {

@@ -8,6 +8,10 @@ What's new in Many Apply, newest version first. Each section becomes the notes o
 
 - This changelog. New releases now show what changed, above the install steps.
 
+### Changed
+
+- Behind the scenes: every change to the app now goes through extra automatic checks for mistakes. Nothing looks or works differently.
+
 ## 0.10.2 (2026-12-26)
 
 ### Changed

@@ -111,12 +111,12 @@ export function csvSafe(v: unknown): string {
 }
 
 export function readCsv(text: string): ParsedCsv {
-  const clean = text.replace(/^﻿/, "");
+  const clean = text.replace(/^\uFEFF/, "");
   const r = Papa.parse<Record<string, string>>(clean, {
     header: true,
     skipEmptyLines: "greedy",
     delimitersToGuess: [",", ";", "\t", "|"],
-    transformHeader: (h) => h.replace(/^﻿/, "").trim(),
+    transformHeader: (h) => h.replace(/^\uFEFF/, "").trim(),
   });
   const headers = (r.meta.fields ?? []).filter((h) => h !== "");
   // Undo csvSafe: '=SUM(…) written by an export reads back as =SUM(…) text.
@@ -449,5 +449,5 @@ export function exportGrantsCsv(grants: Grant[], funderName: (slug: string) => s
     });
     return headers.map((h) => csvSafe(row[h] ?? ""));
   });
-  return "﻿" + Papa.unparse({ fields: headers, data }) + "\n";
+  return "\uFEFF" + Papa.unparse({ fields: headers, data }) + "\n";
 }

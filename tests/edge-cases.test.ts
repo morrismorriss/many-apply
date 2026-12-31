@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseFeed, matchesFilter, itemToGrant } from "../src/lib/feeds";
 import { MemoryFS } from "../src/lib/fs/memory";
-import { loadVault, initVault, createGrant, saveGrant, normalizeGrant } from "../src/lib/vault";
+import { loadVault, initVault, saveGrant, normalizeGrant } from "../src/lib/vault";
 import { createSample, setSampleFile } from "../src/lib/samples";
 import { reviewDocumentXml } from "../src/lib/reviewExport";
 import { createDocument } from "../src/lib/documents";

@@ -61,6 +61,7 @@ export function BudgetBuilder({ folder = "", file = "" }: { folder?: string; fil
     if (!focusId) return;
     const el = tableRef.current?.querySelector<HTMLInputElement>(`[data-row="${focusId}"] input[data-col="line_item"]`);
     el?.focus();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the new row exists only after rendering, so focus is moved here, once
     setFocusId(null);
   }, [focusId, lines]);
 
@@ -394,8 +395,9 @@ function NumIn({ value, onChange, width, placeholder, onKeyDown }: {
   const [v, setV] = useState(value === null ? "" : String(value));
   useEffect(() => {
     const cur = v.trim() === "" ? null : Number(v.replace(/[^0-9.-]/g, ""));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- keeps half-typed numbers like "1." unless the value changed elsewhere
     if (cur !== value) setV(value === null ? "" : String(value));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the saved value changes, not on each keystroke
   }, [value]);
   return (
     <input
