@@ -1,0 +1,61 @@
+# Many Apply
+
+A free, local-first desktop app for artists and solo grant writers to research, track and write grants. Tauri 2 shell (Rust) around a React + TypeScript front end. Its siblings are Many Write (writing) and Many Produce (producing).
+
+The README describes every screen. [docs/vault-format.md](docs/vault-format.md) describes every saved file: update it when a file's format changes.
+
+## Layout
+
+```
+src/
+  main.tsx, App.tsx   startup, routing between screens, the drawer
+  store.ts            app state and actions (zustand); screens change the vault through here
+  lib/                logic with no UI: vault files, parsing, stats, CSV import, budgets, CV, Todoist, feeds
+  lib/vault.ts        reads and writes the vault
+  lib/fs/             one filesystem interface: tauri.ts (desktop) and memory.ts (browser preview and tests)
+  lib/platform.ts     desktop-only things (dialogs, keychain, links), with browser fallbacks
+  components/         drawers, tables, inline editors; shared controls are in ui.tsx
+  screens/            one file per screen
+  styles/app.css      all styles, with themes as CSS variables
+src-tauri/            Rust shell
+  src/lib.rs          commands: keychain, opening links and files, fetching feeds
+  src/bridge.rs       local listener for the browser extension (127.0.0.1:47321, needs a pairing code)
+  capabilities/       what the web side is allowed to do
+extension/            browser extension (Chrome and Firefox, one source)
+scripts/              release tooling
+tests/                unit tests (vitest)
+```
+
+## Commands
+
+```bash
+npm ci                 # install
+npm run dev            # browser preview at http://localhost:1420, with a demo vault
+npm run tauri dev      # desktop app
+npm test               # unit tests
+npm run typecheck      # TypeScript
+npm run build          # web build (typecheck + vite)
+npm run tauri build    # installers for this computer's OS
+cargo check --manifest-path src-tauri/Cargo.toml   # Rust (needs a dist/ folder: mkdir -p dist)
+```
+
+Rust needs the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS. `npm run typecheck` and `npm run build` rewrite `tsconfig.tsbuildinfo`; don't commit that change by itself.
+
+## Rules
+
+- **Local first.** Everything works offline. No AI features, accounts, cloud services or tracking. Todoist sync is optional.
+- **User files are plain markdown, CSV and JSON.** Never lose or silently overwrite one. Back up before any migration. Deleting moves to `.manyapply/trash/`, and frontmatter keys the app doesn't know are kept.
+- **Many Write, Many Apply and Many Produce share one design.** Reuse the existing components, fonts, colors and themes. Ask before adding new ones.
+- **It must work on Mac, Windows and Linux.**
+- **Read the existing code before adding anything,** and extend what's there.
+- **One branch and one pull request per task.** Run all tests before saying it's done.
+- **Add a line to CHANGELOG.md in every pull request,** under Unreleased, in Added, Changed, Fixed or Security. Write for users, not programmers.
+- **If a request conflicts with these rules or is unclear, ask first.**
+
+## Releasing
+
+1. Set the same version in `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and `src-tauri/tauri.conf.json`.
+2. In CHANGELOG.md, rename "Unreleased" to `## 1.2.3 (YYYY-MM-DD)` and add a new empty "Unreleased" above it.
+3. Pushing the tag `v1.2.3` builds the installers into a draft GitHub Release. Its notes are that changelog section plus `.github/release-install-notes.md`; a tag with no section stops the release. Preview them with `node scripts/release-notes.mjs 1.2.3`.
+
+Only tag or publish when asked.
