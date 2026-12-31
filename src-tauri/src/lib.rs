@@ -7,6 +7,8 @@
 //! - a tiny HTTP listener on 127.0.0.1 so the browser extension can hand over grants.
 
 mod bridge;
+#[cfg(target_os = "linux")]
+mod linux_graphics;
 
 use tauri::Manager;
 
@@ -117,6 +119,10 @@ async fn fetch_feed(url: String) -> Result<String, String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // First, before Tauri starts any threads.
+    #[cfg(target_os = "linux")]
+    linux_graphics::apply();
+
     tauri::Builder::default()
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_persisted_scope::init())

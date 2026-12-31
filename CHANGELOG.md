@@ -12,6 +12,10 @@ What's new in Many Apply, newest version first. Each section becomes the notes o
 
 - Behind the scenes: every change to the app now goes through extra automatic checks for mistakes. Nothing looks or works differently.
 
+### Fixed
+
+- On Linux with NVIDIA graphics, the app could open to a blank or flickering window. The README explains how to turn the fix off.
+
 ## 0.10.2 (2026-12-26)
 
 ### Changed
