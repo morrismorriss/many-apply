@@ -43,6 +43,7 @@ export function basename(p: string): string {
 
 /** True when `s` can be one segment of a vault path: not empty, not "." or "..", no separators or control characters. */
 export function isSafeSegment(s: string): boolean {
+  // eslint-disable-next-line no-control-regex -- control characters are what this check refuses
   return !!s && s !== "." && s !== ".." && !/[/\\\0-\x1f]/.test(s);
 }
 

@@ -70,11 +70,12 @@ export default function App() {
     applyDataColors(data?.settings.dataColors);
   }, [data?.settings]);
 
+  const hasVault = !!data;
   useEffect(() => {
-    if (!isTauri || !data) return;
+    if (!isTauri || !hasVault) return;
     void startExtensionBridge().catch((e) => console.error("Couldn't start the browser extension bridge:", e));
     return () => stopExtensionBridge();
-  }, [!!data]);
+  }, [hasVault]);
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {

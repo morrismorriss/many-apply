@@ -171,7 +171,7 @@ pub fn start(app: AppHandle, state: BridgeState) {
                             .read_to_string(&mut body)
                             .is_ok();
                         match (ok && body.len() <= MAX_BODY).then(|| serde_json::from_str::<Value>(&body)) {
-                            Some(Ok(v)) if v.get("title").and_then(|t| t.as_str()).map_or(false, |t| !t.trim().is_empty()) => {
+                            Some(Ok(v)) if v.get("title").and_then(|t| t.as_str()).is_some_and(|t| !t.trim().is_empty()) => {
                                 let _ = app.emit("extension-grant", v);
                                 reply(200, json!({ "ok": true }), origin)
                             }

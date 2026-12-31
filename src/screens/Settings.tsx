@@ -1,5 +1,6 @@
 import { DATA_COLOR_KEYS, DATA_COLOR_LABEL, DATA_PALETTES, dataColor, type DataColorKey } from "../lib/charts";
 import { useEffect, useState } from "react";
+import { useSynced } from "../components/ui";
 import { useStore } from "../store";
 import { errorText, getSecret, isTauri, pickFolder, saveFile, setSecret } from "../lib/platform";
 import { TOKEN_KEY, testToken } from "../lib/todoist";
@@ -19,8 +20,7 @@ export function SettingsScreen({ initialTab = "settings" }: { initialTab?: "sett
   const openDemo = useStore((st) => st.openDemo);
   const closeVault = useStore((st) => st.closeVault);
   const toast = useStore((st) => st.toast);
-  const [tab, setTab] = useState<"settings" | "import">(initialTab);
-  useEffect(() => setTab(initialTab), [initialTab]);
+  const [tab, setTab] = useSynced<"settings" | "import">(initialTab);
   const set = (fn: (x: Settings) => Settings) => void update(fn);
 
   return (

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { create } from "zustand";
-import { Modal } from "./ui";
+import { Modal, useSynced } from "./ui";
 
 interface Ask {
   kind: "prompt" | "confirm";
@@ -27,10 +27,9 @@ export function confirmAction(title: string, message?: string, opts: { okLabel?:
 
 export function DialogHost() {
   const cur = useDialogs((s) => s.current);
-  const [v, setV] = useState("");
+  const [v, setV] = useSynced(cur?.initial ?? "", cur);
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    setV(cur?.initial ?? "");
     setTimeout(() => ref.current?.focus(), 20);
   }, [cur]);
   if (!cur) return null;

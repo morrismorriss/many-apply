@@ -99,7 +99,7 @@ export function htmlToText(html: string): string {
       .replace(/<li[^>]*>/gi, "• ")
       .replace(/<[^>]+>/g, ""),
   )
-    .replace(/[ \t ]+/g, " ")
+    .replace(/[ \t\u00A0]+/g, " ")
     .replace(/ *\n */g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
@@ -119,7 +119,7 @@ export function parseFeed(xml: string, feedId: string): { title: string; items: 
   const title = htmlToText(tagText(head, ["title"]));
   const items: FeedItem[] = [];
   for (const b of blocks ?? []) {
-    let link = "";
+    let link: string;
     if (isAtom) {
       const alt = /<link\b[^>]*rel=["']alternate["'][^>]*>/i.exec(b) ?? /<link\b(?![^>]*rel=["'](?:self|edit|replies)["'])[^>]*>/i.exec(b);
       link = alt ? decodeEntities(/href=["']([^"']+)["']/i.exec(alt[0])?.[1] ?? "") : "";

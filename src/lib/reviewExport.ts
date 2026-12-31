@@ -27,7 +27,8 @@ export function reviewFileName(g: Grant): string {
 export function esc(s: string): string {
   return s
     // Characters XML 1.0 doesn't allow at all.
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, "")
+    // eslint-disable-next-line no-control-regex -- control characters are what this removes
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -82,7 +83,7 @@ export function draftParagraphs(text: string): string {
       for (const l of lines) {
         const m = /^\s*([-*•]|\d+[.)])\s+(.*)$/.exec(l)!;
         const marker = /\d/.test(m[1]) ? m[1] : "•";
-        out.push(para(run(`${marker} `) + inlineRuns(m[2]), "ListParagraph"));
+        out.push(para(run(`${marker}\u00A0`) + inlineRuns(m[2]), "ListParagraph"));
       }
       continue;
     }
@@ -159,7 +160,7 @@ export function reviewDocumentXml(input: ReviewInput): string {
   if (samples.length) {
     body.push(para(run("Work samples"), "Heading1"));
     samples.forEach((s, i) => {
-      body.push(para(run(`${i + 1}. `) + run(sampleCaption(s), { bold: true }), "ListParagraph"));
+      body.push(para(run(`${i + 1}.\u00A0`) + run(sampleCaption(s), { bold: true }), "ListParagraph"));
       const detail = [s.body.trim(), s.fm.credits && `Credits: ${s.fm.credits}`, s.fm.url].filter(Boolean).join(" ");
       if (detail) body.push(para(run(detail), "ListParagraph"));
     });

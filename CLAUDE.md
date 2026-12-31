@@ -34,12 +34,18 @@ npm run dev            # browser preview at http://localhost:1420, with a demo v
 npm run tauri dev      # desktop app
 npm test               # unit tests
 npm run typecheck      # TypeScript
+npm run lint           # ESLint; warnings fail
 npm run build          # web build (typecheck + vite)
 npm run tauri build    # installers for this computer's OS
-cargo check --manifest-path src-tauri/Cargo.toml   # Rust (needs a dist/ folder: mkdir -p dist)
+
+# Rust, from the repo root. Both need a dist/ folder: mkdir -p dist
+cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
 Rust needs the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS. `npm run typecheck` and `npm run build` rewrite `tsconfig.tsbuildinfo`; don't commit that change by itself.
+
+TypeScript stays on version 6 until typescript-eslint supports 7. Fix what the linters flag; if one line needs an exception, disable the rule for that line only and say why in the comment.
 
 ## Rules
 

@@ -43,9 +43,11 @@ export function CvBuilder() {
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<Cv | null>(null);
 
-  useEffect(() => {
+  const [lastFilter, setLastFilter] = useState(clientFilter);
+  if (clientFilter !== lastFilter) {
+    setLastFilter(clientFilter);
     if (clientFilter) setClient(clientFilter);
-  }, [clientFilter]);
+  }
 
   const flush = async () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -59,6 +61,7 @@ export function CvBuilder() {
 
   useEffect(() => {
     let live = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- show Loading instead of the last client's CV
     setCvState(null);
     const name = clients.find((c) => c.slug === client)?.fm.name ?? clientName(client);
     void readCv(fs, client, name).then((c) => live && setCvState(c));
@@ -66,7 +69,7 @@ export function CvBuilder() {
       live = false;
       void flush();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only for another client or vault, not when names or awards change
   }, [fs, client]);
 
   const setCv = (next: Cv) => {
@@ -81,8 +84,9 @@ export function CvBuilder() {
   useEffect(() => {
     if (!cv) return;
     const next = syncAwards(cv, grants, funderName, clientName);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- also saves the CV file, which can't happen while rendering
     if (next !== cv) setCv(next);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- not on every edit to the CV itself
   }, [loadedFor, grants, funders, clients]);
 
   if (!cv) return <div className="page"><p className="muted">Loading…</p></div>;

@@ -285,7 +285,7 @@ function Picker({ g, initial, onClose }: { g: Grant; initial: Kind; onClose: () 
       .filter((d) => documentOwner(d) === client && !g.fm.documents.includes(d.path))
       .filter((d) => !ql || d.fm.title.toLowerCase().includes(ql) || d.fm.type.toLowerCase().includes(ql))
       .map((d) => ({ path: d.path, title: d.fm.title, sub: displayText(d.fm.type) }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `owner` is a new function each render and only reads `data`
   }, [kind, q, data, g.fm, client]);
 
   const switchKind = (k: Kind) => {

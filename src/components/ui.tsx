@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { STATUS_LABEL, clientsOf, type Grant, type Status } from "../lib/model";
 import { useLookups, useStore } from "../store";
@@ -156,6 +156,7 @@ export function MenuButton({ label, items, className = "btn", title }: {
   // so it's never cut off. It opens upward when there's more room above.
   useLayoutEffect(() => {
     if (!open) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- forget the old place, so the next open measures afresh
       setPos(null);
       return;
     }
@@ -240,6 +241,17 @@ export function MenuButton({ label, items, className = "btn", title }: {
   );
 }
 
+/** State that starts as `value` and goes back to it whenever `key` (the value itself, by default) changes. */
+export function useSynced<T>(value: T, key: unknown = value) {
+  const [state, setState] = useState(value);
+  const [lastKey, setLastKey] = useState(key);
+  if (!Object.is(key, lastKey)) {
+    setLastKey(key);
+    setState(value);
+  }
+  return [state, setState] as const;
+}
+
 // ---------- Inline-editable fields: save on blur or Enter.
 
 export function InlineText({ value, onSave, placeholder, multiline, type = "text", className = "inline" }: {
@@ -250,9 +262,8 @@ export function InlineText({ value, onSave, placeholder, multiline, type = "text
   type?: string;
   className?: string;
 }) {
-  const [v, setV] = useState(value);
+  const [v, setV] = useSynced(value);
   const cancelled = useRef(false);
-  useEffect(() => setV(value), [value]);
   const commit = () => {
     if (cancelled.current) {
       cancelled.current = false;
@@ -308,8 +319,7 @@ export function InlineNumber({ value, onSave, placeholder, prefix }: {
   prefix?: string;
 }) {
   const fmt = (n: number | null) => (n === null ? "" : n.toLocaleString("en-US"));
-  const [v, setV] = useState(fmt(value));
-  useEffect(() => setV(fmt(value)), [value]);
+  const [v, setV] = useSynced(fmt(value), value);
   return (
     <div className="row" style={{ gap: 0, width: "100%" }}>
       {prefix && v && <span className="muted" style={{ paddingLeft: 8 }}>{prefix}</span>}
@@ -332,9 +342,8 @@ export function InlineNumber({ value, onSave, placeholder, prefix }: {
 }
 
 export function InlineDate({ value, onSave, label }: { value: string; onSave: (v: string) => void; label?: string }) {
-  const [v, setV] = useState(value || "");
+  const [v, setV] = useSynced(value || "");
   const cancelled = useRef(false);
-  useEffect(() => setV(value || ""), [value]);
   const commit = () => {
     if (cancelled.current) {
       cancelled.current = false;
@@ -401,7 +410,7 @@ export function InlineSelect<T extends string>({ value, options, onSave, labels 
 
 export function TagInput({ value, onSave, suggestions = [] }: { value: string[]; onSave: (v: string[]) => void; suggestions?: string[] }) {
   const [draft, setDraft] = useState("");
-  const id = useRef("tags-" + Math.random().toString(36).slice(2)).current;
+  const id = useId();
   const add = () => {
     const parts = draft.split(/[,;]/).map((t) => t.trim().toLowerCase().replace(/\s+/g, "-")).filter(Boolean);
     if (parts.length) onSave([...new Set([...value, ...parts])]);
@@ -585,9 +594,10 @@ export function WordMeter({ count, limit, unit }: { count: number; limit: number
 
 /** Re-render every `ms` while `on` is true; returns the current time. */
 export function useNow(on: boolean, ms = 1000): number {
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!on) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- catch up at once instead of showing a stale time until the first tick
     setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), ms);
     return () => clearInterval(id);

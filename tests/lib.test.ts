@@ -27,7 +27,7 @@ status_history:
 
 ## Eligibility
 `;
-    const { data, body } = parseFrontmatter<any>(text);
+    const { data, body } = parseFrontmatter<{ deadline: string; amount_awarded: unknown; reports: { notes: string; submitted_on: unknown }[] }>(text);
     expect(data.deadline).toBe("2027-02-01");
     expect(data.amount_awarded).toBeNull();
     expect(data.reports[0].notes).toBe("From award email");
@@ -35,11 +35,11 @@ status_history:
     const out = stringifyFrontmatter(data, body);
     expect(out).toContain("amount_awarded:\n");
     expect(out).toContain("  - {title: Interim report, due: 2027-09-01, submitted_on:, todoist_task_id:, notes: From award email}");
-    expect(parseFrontmatter<any>(out).data).toEqual(data);
+    expect(parseFrontmatter(out).data).toEqual(data);
   });
   it("quotes risky strings", () => {
     const out = stringifyFrontmatter({ notes: "a: b, c", t: "yes", u: "https://x.org/a?b=c" }, "");
-    expect(parseFrontmatter<any>(out).data).toEqual({ notes: "a: b, c", t: "yes", u: "https://x.org/a?b=c" });
+    expect(parseFrontmatter(out).data).toEqual({ notes: "a: b, c", t: "yes", u: "https://x.org/a?b=c" });
   });
 });
 
@@ -277,6 +277,7 @@ describe("client review export", () => {
     expect(xml).toContain("No draft yet.");
     expect(xml).toContain("Reel (2025).");
     expect(xml).toContain("Budget summary");
+    // eslint-disable-next-line no-control-regex -- checks that control characters are gone
     expect(xml).not.toMatch(/[\u0000-\u0008]/);
 
     const zip = await JSZip.loadAsync(
@@ -534,7 +535,6 @@ describe("CV builder", () => {
     const hambidge = data.grants.find((g) => g.fm.title === "Hambidge Residency")!;
     await saveGrant(fs, { ...hambidge, fm: { ...hambidge.fm, status: "declined" } });
     const project = data.grants.find((g) => g.fm.title === "Project Grant")!;
-    data = await loadVault(fs);
     const gi = cv.sections.findIndex((x) => x.title === "Grants and awards");
     cv.sections[gi].entries[0] = { ...cv.sections[gi].entries[0], text: "Project Grant, Pittsburgh Foundation ($5,000)" };
     await saveGrant(fs, { ...project, fm: { ...project.fm, status: "submitted" } });

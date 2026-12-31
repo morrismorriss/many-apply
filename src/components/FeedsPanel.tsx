@@ -6,7 +6,7 @@ import { errorText, openExternal } from "../lib/platform";
 import { defaultGrantBody, setBodySection } from "../lib/vault";
 import { fmtDate, slugify } from "../lib/util";
 import { confirmAction } from "./dialogs";
-import { ClientMultiSelect } from "./ui";
+import { ClientMultiSelect, useSynced } from "./ui";
 import { ME } from "../lib/model";
 
 /** Items from turned-on feeds that pass their keyword filter and haven't been hidden. */
@@ -46,8 +46,7 @@ export function FeedsPanel() {
   const hasClients = useStore((s) => (s.data?.clients.length ?? 0) > 1);
   const { clientName } = useLookups();
   // Who saved items are for: the sidebar's client, until changed here.
-  const [saveFor, setSaveFor] = useState<string[]>([clientFilter || ME]);
-  useEffect(() => setSaveFor([clientFilter || ME]), [clientFilter]);
+  const [saveFor, setSaveFor] = useSynced<string[]>([clientFilter || ME], clientFilter);
   const [saving, setSaving] = useState<Set<string>>(new Set());
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
@@ -55,7 +54,7 @@ export function FeedsPanel() {
     if (!loadedAt && !loading) void refresh(feeds);
     // Mark as seen when the panel closes, so "new" stays visible while it's open.
     return () => markSeen();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the panel opens and closes
   }, []);
 
   const byId = new Map(feeds.map((f) => [f.id, f]));
