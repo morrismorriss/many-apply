@@ -4,6 +4,8 @@ What's new in Many Apply, newest version first. Each section becomes the notes o
 
 ## Unreleased
 
+## 0.10.3 (2026-12-31)
+
 ### Added
 
 - This changelog. New releases now show what changed, above the install steps.
