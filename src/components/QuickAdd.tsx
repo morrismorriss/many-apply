@@ -4,7 +4,7 @@ import { ClientMultiSelect, FunderSelect, Modal, TagInput, useAllTags } from "./
 import { findAmounts, findDates, findUrl } from "../lib/extract";
 import { GRANT_TYPES, ME, STATUSES, STATUS_LABEL, type GrantFM, type Status } from "../lib/model";
 import { defaultGrantBody, setBodySection } from "../lib/vault";
-import { fmtDate, fmtMoney } from "../lib/util";
+import { fmtDate, fmtMoney, typedNumber } from "../lib/util";
 
 export function QuickAdd({ onClose, status = "researching" }: { onClose: () => void; status?: Status }) {
   const addGrant = useStore((s) => s.addGrant);
@@ -38,8 +38,8 @@ export function QuickAdd({ onClose, status = "researching" }: { onClose: () => v
         funder: f.funder,
         url: f.url.trim(),
         deadline: f.deadline,
-        amount_requested: f.amount ? Number(f.amount.replace(/[^0-9.]/g, "")) : null,
-        max_award: f.max ? Number(f.max.replace(/[^0-9.]/g, "")) : null,
+        amount_requested: typedNumber(f.amount) ?? null,
+        max_award: typedNumber(f.max) ?? null,
         type: f.type,
         tags: f.tags,
         clients: f.clients,
