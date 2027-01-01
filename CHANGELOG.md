@@ -4,6 +4,8 @@ What's new in Many Apply, newest version first. Each section becomes the notes o
 
 ## Unreleased
 
+## 0.10.4 (2027-01-01)
+
 ### Changed
 
 - If your vault folder is missing, for example on a drive that isn't connected, the app says so. It could make a new, empty vault in its place before.
