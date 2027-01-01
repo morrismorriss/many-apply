@@ -186,7 +186,7 @@ src/
   components/   drawer, cards, tables, inline editors
   screens/      one file per screen
   store.ts      app state (zustand)
-src-tauri/      Rust shell: keychain, opening links, the extension listener
+src-tauri/      Rust shell: file access (only your vault), keychain, opening links, the extension listener
 extension/      Browser extension (Chrome and Firefox, one Manifest V3 source)
 tests/          unit tests
 ```

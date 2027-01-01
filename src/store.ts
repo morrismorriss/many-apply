@@ -1,9 +1,9 @@
 import { create } from "zustand";
 import type { VaultFS } from "./lib/fs/types";
 import { MemoryFS } from "./lib/fs/memory";
-import { TauriFS } from "./lib/fs/tauri";
+import { TauriFS, keepOnly } from "./lib/fs/tauri";
 import { VaultGuard } from "./lib/guard";
-import { PAIRING_KEY, errorText, getPref, isTauri, setPref, setSecret } from "./lib/platform";
+import { PAIRING_KEY, errorText, forgetVaults, getPref, isTauri, setPref, setSecret } from "./lib/platform";
 import { sampleVault } from "./lib/sample";
 import {
   createGrant,
@@ -258,21 +258,23 @@ export const useStore = create<State>((set, get) => {
     let data: VaultData;
     const nextGuard = new VaultGuard(fs, onMerge);
     try {
+      if (fs instanceof TauriFS) await fs.open();
       await initVault(fs);
       const loaded = await nextGuard.load(loadVault);
       loaded.commit();
       data = loaded.data;
     } catch (e) {
+      if (isTauri) await keepOnly(prev.fs).catch(() => {});
       const why = errorText(e);
       set({
         ...prev,
         loading: false,
-        error: /forbidden|not allowed|scope|denied/i.test(why)
-          ? `Many Apply wasn't given access to that folder. Choose it again. (${why})`
-          : `Couldn't open that folder: ${why}`,
+        error: `Couldn't open that folder: ${why}`,
       });
       return false;
     }
+    // Access to the last vault ends here.
+    if (isTauri) await keepOnly(fs).catch((e) => console.warn("Couldn't save which vault is open:", errorText(e)));
     unwatch?.();
     unwatch = null;
     folderAliases.clear();
@@ -365,6 +367,7 @@ export const useStore = create<State>((set, get) => {
       unwatch = null;
       folderAliases.clear();
       setPref("vault", null);
+      void forgetVaults().catch((e) => console.warn("Couldn't forget the vault:", errorText(e)));
       set({ fs: null, data: null, drawer: null, route: { screen: "dashboard" } });
     },
     async reload() {

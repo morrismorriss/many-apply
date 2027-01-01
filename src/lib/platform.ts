@@ -1,32 +1,31 @@
 // Thin wrappers over Tauri APIs, with browser fallbacks for the web preview.
 import type { VaultFS } from "./fs/types";
-import { TauriFS } from "./fs/tauri";
+import { invoke } from "@tauri-apps/api/core";
+import { TauriFS, headers } from "./fs/tauri";
 
 export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
+/** Choose a vault folder. The desktop side remembers the choice, so it can then be opened. */
 export async function pickFolder(): Promise<string | null> {
-  if (!isTauri) return null;
-  const { open } = await import("@tauri-apps/plugin-dialog");
-  // recursive: true grants access to everything inside the folder (grants/, library/, .manyapply/…),
-  // not just its top level. Without it, creating the vault's subfolders is refused.
-  const r = await open({
-    directory: true,
-    recursive: true,
-    multiple: false,
-    canCreateDirectories: true,
-    title: "Choose your Many Apply vault folder",
-  });
-  return typeof r === "string" ? r : null;
+  return isTauri ? invoke<string | null>("vault_pick") : null;
+}
+
+/** Forget every folder the app has access to. */
+export async function forgetVaults() {
+  if (isTauri) await invoke("vault_forget");
+}
+
+/**
+ * The vault to open at launch. The desktop side keeps its own note of it; `remembered` is the web side's, which
+ * matters the first time after updating from 0.10.3 or earlier. That also drops every other folder and file those
+ * versions remembered.
+ */
+export async function lastVault(remembered: string | null): Promise<string | null> {
+  return (await invoke<string | null>("vault_last", { last: remembered })) ?? remembered;
 }
 
 export async function pickFile(extensions: string[]): Promise<{ name: string; text: string } | null> {
-  if (isTauri) {
-    const { open } = await import("@tauri-apps/plugin-dialog");
-    const r = await open({ multiple: false, filters: [{ name: "Files", extensions }] });
-    if (typeof r !== "string") return null;
-    const fs = await import("@tauri-apps/plugin-fs");
-    return { name: r.split(/[\\/]/).pop() || r, text: await fs.readTextFile(r) };
-  }
+  if (isTauri) return invoke<{ name: string; text: string } | null>("pick_text", { extensions });
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
@@ -53,25 +52,25 @@ export function droppedFiles(list: FileList | File[]): PickedFile[] {
   }));
 }
 
-/** Pick one or more binary files (images, video, audio…). Large files are copied on disk, not read into memory. */
-export async function pickFiles(extensions: string[], title = "Choose files"): Promise<PickedFile[]> {
+/**
+ * Pick binary files (images, video, audio…). Large files are copied on disk, not read into memory.
+ * Each picked file can be copied once; after that the app can't reach it.
+ */
+export async function pickFiles(extensions: string[], title = "Choose files", multiple = true): Promise<PickedFile[]> {
   if (isTauri) {
-    const { open } = await import("@tauri-apps/plugin-dialog");
-    const r = await open({ multiple: true, title, filters: [{ name: "Files", extensions }] });
-    const paths = Array.isArray(r) ? r : typeof r === "string" ? [r] : [];
-    return paths.map((path) => ({
-      name: path.split(/[\\/]/).pop() || path,
+    const picked = await invoke<{ id: number; name: string }[]>("pick_files", { title, extensions, multiple });
+    return picked.map(({ id, name }) => ({
+      name,
       copyTo: async (fs, dest) => {
-        if (fs instanceof TauriFS) return fs.copyIn(path, dest);
-        const pfs = await import("@tauri-apps/plugin-fs");
-        await fs.writeBytes(dest, await pfs.readFile(path));
+        if (fs instanceof TauriFS) return fs.copyIn(id, dest);
+        await fs.writeBytes(dest, new Uint8Array(await invoke<ArrayBuffer>("read_picked", { id })));
       },
     }));
   }
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
-    input.multiple = true;
+    input.multiple = multiple;
     input.accept = extensions.map((e) => "." + e).join(",");
     input.onchange = () => resolve(droppedFiles(input.files ?? []));
     input.click();
@@ -81,8 +80,7 @@ export async function pickFiles(extensions: string[], title = "Choose files"): P
 /** Open a file from the vault in the computer's default app (Preview, Photos, VLC, Word…). */
 export async function openVaultFile(fs: VaultFS, path: string, mime = "") {
   if (isTauri && fs instanceof TauriFS) {
-    const { invoke } = await import("@tauri-apps/api/core");
-    await invoke("open_file", { path: fs.absPath(path) });
+    await invoke("open_file", { root: fs.root, path });
     return;
   }
   const blob = new Blob([new Uint8Array(await fs.readBytes(path))], { type: mime || "application/octet-stream" });
@@ -94,14 +92,8 @@ export async function openVaultFile(fs: VaultFS, path: string, mime = "") {
 /** Save a file the user chooses the location of. Returns the saved path/name, or null if cancelled. */
 export async function saveFile(defaultName: string, data: string | Uint8Array, mime = "text/plain"): Promise<string | null> {
   if (isTauri) {
-    const { save } = await import("@tauri-apps/plugin-dialog");
-    const ext = defaultName.split(".").pop() || "txt";
-    const path = await save({ defaultPath: defaultName, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
-    if (!path) return null;
-    const fs = await import("@tauri-apps/plugin-fs");
-    if (typeof data === "string") await fs.writeTextFile(path, data);
-    else await fs.writeFile(path, data);
-    return path;
+    const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
+    return invoke<string | null>("export_file", bytes, headers({ name: defaultName }));
   }
   const blob = new Blob([typeof data === "string" ? data : new Uint8Array(data)], { type: mime });
   const url = URL.createObjectURL(blob);
@@ -120,7 +112,6 @@ export async function openExternal(url: string) {
   // Web and mailto links only, as the desktop app enforces too: never javascript: or file: links from a feed or import.
   if (!/^(https?:|mailto:)/i.test(url.trim())) throw new Error("Only web and mailto links can be opened");
   if (isTauri) {
-    const { invoke } = await import("@tauri-apps/api/core");
     await invoke("open_url", { url });
   } else {
     window.open(url, "_blank", "noopener");
@@ -146,7 +137,6 @@ export const PAIRING_KEY = "extension_pairing_code";
 
 export async function getSecret(key: string): Promise<string | null> {
   if (isTauri) {
-    const { invoke } = await import("@tauri-apps/api/core");
     return (await invoke<string | null>("secret_get", { key })) ?? null;
   }
   try {
@@ -158,7 +148,6 @@ export async function getSecret(key: string): Promise<string | null> {
 
 export async function setSecret(key: string, value: string | null): Promise<void> {
   if (isTauri) {
-    const { invoke } = await import("@tauri-apps/api/core");
     if (value) await invoke("secret_set", { key, value });
     else await invoke("secret_delete", { key });
     return;
@@ -174,7 +163,6 @@ export async function setSecret(key: string, value: string | null): Promise<void
 /** Read an RSS/Atom feed. In the desktop app this goes through Rust (GET only, size-capped). */
 export async function fetchFeedText(url: string): Promise<string> {
   if (isTauri) {
-    const { invoke } = await import("@tauri-apps/api/core");
     return invoke<string>("fetch_feed", { url });
   }
   try {

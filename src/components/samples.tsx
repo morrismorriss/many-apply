@@ -112,7 +112,7 @@ export function useAddSamples() {
     /** Upload a file to an existing sample, replacing any file it had. */
     /** Returns true if a file was added, so the caller can refresh its preview. */
     replace: async (sample: WorkSample): Promise<boolean> => {
-      const [f] = await pickFiles(SAMPLE_EXTENSIONS, sample.fm.file ? "Replace file" : "Upload a file");
+      const [f] = await pickFiles(SAMPLE_EXTENSIONS, sample.fm.file ? "Replace file" : "Upload a file", false);
       if (!f) return false;
       try {
         const { trash } = await import("../lib/vault");

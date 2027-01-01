@@ -19,7 +19,7 @@ import { SettingsScreen } from "./screens/Settings";
 import { DraftEditor } from "./screens/DraftEditor";
 import { BudgetBuilder } from "./screens/BudgetBuilder";
 import { Welcome } from "./screens/Welcome";
-import { getPref, isTauri } from "./lib/platform";
+import { getPref, isTauri, lastVault } from "./lib/platform";
 import { startExtensionBridge, stopExtensionBridge } from "./lib/bridge";
 import type { Settings } from "./lib/model";
 import { applyDataColors } from "./lib/charts";
@@ -61,7 +61,14 @@ export default function App() {
     const last = getPref("vault");
     const st = useStore.getState();
     if (last === "demo" || (!isTauri && last === null)) void st.openDemo();
-    else if (last && isTauri) void st.openVault(last);
+    else if (isTauri) {
+      void lastVault(last)
+        .catch((e) => {
+          console.error("Couldn't check which vault was open:", e);
+          return last;
+        })
+        .then((v) => st.openVault(v));
+    }
   }, []);
 
   // Layout effect, so CSS colours are on the page before anything paints with them.

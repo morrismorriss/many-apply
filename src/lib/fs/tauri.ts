@@ -1,113 +1,68 @@
-import * as fs from "@tauri-apps/plugin-fs";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import type { Entry, VaultFS } from "./types";
 
-/** Real filesystem access through the Tauri fs plugin. `root` is an absolute folder path. */
-/** Never walked when listing the vault, unless listed directly. */
-const SKIP_DIRS = [".git", ".manyapply/trash", ".manyapply/imports", "node_modules"];
+/** Headers can only hold plain characters, so names and paths are sent encoded. */
+export const headers = (h: Record<string, string>) => ({
+  headers: Object.fromEntries(Object.entries(h).map(([k, v]) => [k, encodeURIComponent(v)])),
+});
 
+/**
+ * The vault on disk. Every path is relative to it: the desktop side (src-tauri/src/vault.rs) checks each one and
+ * only works inside folders the user picked. `root` is the folder's full path, as the folder dialog gave it.
+ */
 export class TauriFS implements VaultFS {
   readonly kind = "tauri" as const;
   constructor(readonly root: string) {}
 
-  /** Absolute path on disk for a vault-relative path. */
-  absPath(p: string) {
-    return this.abs(p);
+  /** Ask for access to the folder. Refused unless the user picked it, now or when it was last open. */
+  async open() {
+    await invoke("vault_open", { root: this.root });
   }
 
-  /** Copy a file from anywhere on disk (one the user picked) into the vault, without loading it into memory. */
-  async copyIn(fromAbs: string, to: string) {
-    await this.ensureParent(to);
-    await fs.copyFile(fromAbs, this.abs(to));
-  }
-
-  private abs(p: string) {
-    const sep = this.root.includes("\\") && !this.root.includes("/") ? "\\" : "/";
-    const rel = sep === "\\" ? p.replace(/\//g, "\\") : p;
-    return rel ? `${this.root.replace(/[\\/]+$/, "")}${sep}${rel}` : this.root;
+  /** Copy a file the user picked into the vault, without loading it into memory. Works once per picked file. */
+  async copyIn(id: number, to: string) {
+    await invoke("vault_import", { root: this.root, id, to });
   }
 
   async readText(p: string) {
-    return fs.readTextFile(this.abs(p));
+    return new TextDecoder().decode(await this.readBytes(p));
   }
   async writeText(p: string, text: string) {
-    await this.ensureParent(p);
-    await fs.writeTextFile(this.abs(p), text);
+    await this.writeBytes(p, new TextEncoder().encode(text));
   }
   async readBytes(p: string) {
-    return fs.readFile(this.abs(p));
+    return new Uint8Array(await invoke<ArrayBuffer>("vault_read", { root: this.root, path: p }));
   }
   async writeBytes(p: string, data: Uint8Array) {
-    await this.ensureParent(p);
-    await fs.writeFile(this.abs(p), data);
+    await invoke("vault_write", data, headers({ root: this.root, path: p }));
   }
   async exists(p: string) {
-    return fs.exists(this.abs(p));
+    return invoke<boolean>("vault_exists", { root: this.root, path: p });
   }
   async mkdir(p: string) {
-    await fs.mkdir(this.abs(p), { recursive: true });
+    await invoke("vault_mkdir", { root: this.root, path: p });
   }
-  private async ensureParent(p: string) {
-    const i = p.lastIndexOf("/");
-    if (i > 0) await fs.mkdir(this.abs(p.slice(0, i)), { recursive: true });
+  async list(dir: string) {
+    return invoke<Entry[]>("vault_list", { root: this.root, dir });
   }
-
-  async list(dir: string): Promise<Entry[]> {
-    const out: Entry[] = [];
-    // Folders the app never shows, skipped unless asked for by name: the trash only ever grows, and
-    // walking it (or a git history) on every refresh is what made actions slow in a big vault.
-    const skip = (child: string) => SKIP_DIRS.includes(child) && !dir.startsWith(child);
-    const walk = async (rel: string) => {
-      let entries: fs.DirEntry[];
-      try {
-        entries = await fs.readDir(this.abs(rel));
-      } catch {
-        return;
-      }
-      // Each folder's files and subfolders are read in parallel rather than one at a time.
-      await Promise.all(
-        entries.map(async (e) => {
-          const child = rel ? `${rel}/${e.name}` : e.name;
-          if (e.isDirectory && skip(child)) return;
-          let mtime = 0;
-          // Only text files need a modified time (it drives "no edits in N days"); media files can be large and many.
-          if (e.isFile && /\.(md|csv)$/i.test(e.name)) {
-            try {
-              const st = await fs.stat(this.abs(child));
-              mtime = st.mtime ? new Date(st.mtime).getTime() : 0;
-            } catch {
-              /* ignore */
-            }
-          }
-          out.push({ path: child, isDir: e.isDirectory, mtime });
-          if (e.isDirectory) await walk(child);
-        }),
-      );
-    };
-    await walk(dir);
-    return out;
-  }
-
   async rename(from: string, to: string) {
-    await this.ensureParent(to);
-    await fs.rename(this.abs(from), this.abs(to));
+    await invoke("vault_rename", { root: this.root, from, to });
   }
   async remove(p: string) {
-    await fs.remove(this.abs(p), { recursive: true });
+    await invoke("vault_remove", { root: this.root, path: p });
   }
 
   async watch(onChange: (paths: string[]) => void) {
-    const rootNorm = this.root.replace(/\\/g, "/").replace(/\/+$/, "");
-    const unwatch = await fs.watch(
-      this.root,
-      (event) => {
-        const paths = (event.paths ?? [])
-          .map((p) => p.replace(/\\/g, "/"))
-          .map((p) => (p.startsWith(rootNorm) ? p.slice(rootNorm.length + 1) : p))
-          .filter((p) => !p.startsWith(".manyapply/"));
-        if (paths.length) onChange(paths);
-      },
-      { recursive: true, delayMs: 400 },
-    );
-    return () => unwatch();
+    const channel = new Channel<string[]>((all) => {
+      const paths = all.filter((p) => !p.startsWith(".manyapply/"));
+      if (paths.length) onChange(paths);
+    });
+    const id = await invoke<number>("vault_watch", { root: this.root, onChange: channel });
+    return () => void invoke("vault_unwatch", { id });
   }
+}
+
+/** End access to every folder but this one, and reopen it next time. With null, only end access. */
+export async function keepOnly(fs: VaultFS | null) {
+  await invoke("vault_keep_only", { root: fs instanceof TauriFS ? fs.root : null });
 }

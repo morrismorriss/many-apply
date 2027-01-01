@@ -1,14 +1,15 @@
 //! Many Apply desktop shell.
 //!
-//! The app is local-first: the web front end reads and writes the user's vault folder through the
-//! fs plugin. Rust adds three small things the browser can't do on its own:
+//! The app is local-first. Rust does what the web front end can't, or shouldn't, do on its own:
+//! - reading and writing files, only in the open vault and files the user picks (vault.rs),
 //! - storing the Todoist token in the OS keychain (never in the vault),
-//! - opening links in the default browser, and vault files (work samples) in their default app,
+//! - opening links in the default browser,
 //! - a tiny HTTP listener on 127.0.0.1 so the browser extension can hand over grants.
 
 mod bridge;
 #[cfg(target_os = "linux")]
 mod linux_graphics;
+mod vault;
 
 use tauri::Manager;
 
@@ -47,36 +48,6 @@ fn open_url(app: tauri::AppHandle, url: String) -> Result<(), String> {
     }
     use tauri_plugin_opener::OpenerExt;
     app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
-}
-
-/// File types a work sample or document can be. Anything else (apps, scripts, installers) is refused, so a file
-/// dropped into the vault by someone else can't be launched from inside Many Apply.
-const OPENABLE: &[&str] = &[
-    "jpg", "jpeg", "png", "gif", "webp", "avif", "heic", "tif", "tiff", "bmp", "svg",
-    "mp4", "mov", "m4v", "webm", "mkv", "avi",
-    "mp3", "wav", "m4a", "aac", "flac", "ogg", "oga", "aif", "aiff",
-    "pdf", "doc", "docx", "pages", "txt", "rtf", "odt", "key", "ppt", "pptx",
-    "xls", "xlsx", "csv", "numbers",
-];
-
-#[tauri::command]
-fn open_file(app: tauri::AppHandle, path: String) -> Result<(), String> {
-    use tauri_plugin_fs::FsExt;
-    use tauri_plugin_opener::OpenerExt;
-    let p = std::path::Path::new(&path);
-    let ext = p
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(|e| e.to_ascii_lowercase())
-        .unwrap_or_default();
-    if !OPENABLE.contains(&ext.as_str()) {
-        return Err("Only images, video, audio and documents can be opened".into());
-    }
-    // Only files inside folders the user has given Many Apply access to (the vault).
-    if !app.fs_scope().is_allowed(p) {
-        return Err("That file isn't in your vault".into());
-    }
-    app.opener().open_path(path, None::<&str>).map_err(|e| e.to_string())
 }
 
 /// Read an RSS or Atom feed for the Opportunity feeds panel. GET only, no cookies, capped in size,
@@ -124,13 +95,13 @@ pub fn run() {
     linux_graphics::apply();
 
     tauri::Builder::default()
-        .plugin(tauri_plugin_fs::init())
-        .plugin(tauri_plugin_persisted_scope::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_opener::init())
         .manage(bridge::BridgeState::default())
         .setup(|app| {
+            let paths = app.path();
+            app.manage(vault::Access::new(&paths.app_config_dir()?, &paths.app_data_dir()?));
             let handle = app.handle().clone();
             let state = app.state::<bridge::BridgeState>().inner().clone();
             bridge::start(handle, state);
@@ -141,11 +112,30 @@ pub fn run() {
             secret_set,
             secret_delete,
             open_url,
-            open_file,
             fetch_feed,
             bridge::bridge_set_code,
             bridge::bridge_set_clients,
-            bridge::bridge_status
+            bridge::bridge_status,
+            vault::vault_last,
+            vault::vault_pick,
+            vault::vault_open,
+            vault::vault_keep_only,
+            vault::vault_forget,
+            vault::vault_list,
+            vault::vault_read,
+            vault::vault_exists,
+            vault::vault_mkdir,
+            vault::vault_rename,
+            vault::vault_remove,
+            vault::vault_write,
+            vault::vault_watch,
+            vault::vault_unwatch,
+            vault::vault_import,
+            vault::open_file,
+            vault::pick_text,
+            vault::pick_files,
+            vault::read_picked,
+            vault::export_file
         ])
         .run(tauri::generate_context!())
         .expect("error while running Many Apply");

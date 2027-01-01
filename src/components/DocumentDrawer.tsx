@@ -24,7 +24,7 @@ export function DocumentDrawer({ path }: { path: string }) {
   const types = [...new Set([...DOC_TYPES, d.fm.type])];
 
   const upload = async () => {
-    const [f] = await pickFiles(DOC_EXTENSIONS, d.fm.file ? "Replace file" : "Upload a file");
+    const [f] = await pickFiles(DOC_EXTENSIONS, d.fm.file ? "Replace file" : "Upload a file", false);
     if (!f) return;
     try {
       await mutate((v) => setDocumentFile(v, d, { name: f.name, copyTo: (dest) => f.copyTo(v, dest) }, (p) => trash(v, p)));

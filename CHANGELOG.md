@@ -4,6 +4,14 @@ What's new in Many Apply, newest version first. Each section becomes the notes o
 
 ## Unreleased
 
+### Changed
+
+- If your vault folder is missing, for example on a drive that isn't connected, the app says so. It could make a new, empty vault in its place before.
+
+### Security
+
+- Many Apply can now only reach the vault that's open. It used to keep access to every vault, imported file and saved export you'd ever picked, even after a restart. Switching or closing a vault ends access to it, and a file you import or export is used once and then forgotten. Your current vault should open as usual after updating. If the app asks you to choose it again, nothing in it has changed.
+
 ## 0.10.3 (2026-12-31)
 
 ### Added
