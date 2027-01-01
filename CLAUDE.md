@@ -13,14 +13,15 @@ src/
   lib/                logic with no UI: vault files, parsing, stats, CSV import, budgets, CV, Todoist, feeds
   lib/vault.ts        reads and writes the vault
   lib/guard.ts        merges a save with changes made to the same file outside the app (merge.ts)
-  lib/fs/             one filesystem interface: tauri.ts (desktop) and memory.ts (browser preview and tests)
+  lib/fs/             one filesystem interface: tauri.ts (desktop, through vault.rs) and memory.ts (browser preview and tests)
   lib/platform.ts     desktop-only things (dialogs, keychain, links), with browser fallbacks
   components/         drawers, tables, inline editors; shared controls are in ui.tsx
                       useTextFile.ts opens a file for editing without losing changes made elsewhere: use it for any new editor
   screens/            one file per screen
   styles/app.css      all styles, with themes as CSS variables
 src-tauri/            Rust shell
-  src/lib.rs          commands: keychain, opening links and files, fetching feeds
+  src/lib.rs          commands: keychain, opening links, fetching feeds
+  src/vault.rs        all file access and file dialogs. Only the open vault and files just picked can be reached: keep it that way
   src/linux_graphics.rs   blank-window workaround for Linux with NVIDIA graphics
   src/bridge.rs       local listener for the browser extension (127.0.0.1:47321, needs a pairing code)
   capabilities/       what the web side is allowed to do
