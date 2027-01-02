@@ -3,15 +3,15 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-/** The text under "## <version>", without the heading. Throws if the section is missing or empty. */
+/** The text under "## [version]", without the heading. Throws if the section is missing or empty. */
 export function changelogSection(changelog, version) {
   const wanted = version.replace(/^v/, "");
   const lines = changelog.split(/\r?\n/);
-  const start = lines.findIndex((l) => l.startsWith("## ") && l.slice(3).trim().split(/\s+/)[0] === wanted);
-  if (start < 0) throw new Error(`CHANGELOG.md has no "## ${wanted}" section. Add one before releasing.`);
+  const start = lines.findIndex((l) => /^## \[([^\]]+)\]/.exec(l)?.[1] === wanted);
+  if (start < 0) throw new Error(`CHANGELOG.md has no "## [${wanted}]" section. Add one before releasing.`);
   const length = lines.slice(start + 1).findIndex((l) => l.startsWith("## "));
   const body = lines.slice(start + 1, length < 0 ? undefined : start + 1 + length).join("\n").trim();
-  if (!body) throw new Error(`The "## ${wanted}" section of CHANGELOG.md is empty.`);
+  if (!body) throw new Error(`The "## [${wanted}]" section of CHANGELOG.md is empty.`);
   return body;
 }
 
