@@ -19,6 +19,7 @@ export const useStore = create<State>((set, get) => {
     data: null,
     loading: false,
     error: null,
+    moving: null,
     route: { screen: "dashboard" },
     drawer: null,
     drawerKey: 0,

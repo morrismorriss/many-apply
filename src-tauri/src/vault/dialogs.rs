@@ -29,6 +29,14 @@ pub fn vault_pick(window: tauri::WebviewWindow, access: State<'_, Access>) -> Re
     Ok(Some(dunce::simplified(&p).to_string_lossy().into_owned()))
 }
 
+/// Choose a folder to move the vault into. Returns where the vault will be; `vault_move` then moves it there.
+#[tauri::command(async)]
+pub fn vault_pick_move(window: tauri::WebviewWindow, access: State<'_, Access>, root: String) -> Res<Option<String>> {
+    let d = dialog(&window).set_title("Choose where to move your vault").set_can_create_directories(true);
+    let Some(picked) = d.blocking_pick_folder() else { return Ok(None) };
+    access.plan_move(&root, &picked.into_path().map_err(text)?).map(Some)
+}
+
 fn file_name(p: &Path) -> String {
     p.file_name().unwrap_or_default().to_string_lossy().into_owned()
 }
@@ -84,6 +92,7 @@ pub fn pick_files(
 /// Copy a picked file into the vault, without loading it into memory.
 #[tauri::command(async)]
 pub fn vault_import(access: State<'_, Access>, root: String, id: u32, to: String) -> Res<()> {
+    let _still = access.hold_still();
     access.import(&root, id, &to)
 }
 

@@ -261,3 +261,44 @@ fn only_documents_open() {
 fn text_loses_only_the_excel_mark() {
     assert_eq!(decode("\u{feff}Título,1".as_bytes()), "Título,1");
 }
+
+#[test]
+fn a_moved_vault_is_the_one_that_opens() {
+    let mut h = Home::new();
+    fs::create_dir(h.path("drive")).unwrap();
+    let old = h.pick("A");
+    assert!(h.access.move_vault(&old).unwrap_err().contains("Choose where"));
+    let new = h.access.plan_move(&old, &h.path("drive")).unwrap();
+    assert_eq!(new, h.name("drive/A"));
+    assert_eq!(h.access.move_vault(&old).unwrap(), Moved { to: new.clone(), left: 0 });
+    assert_eq!(h.read("drive/A/grants/g/grant.md"), "A/grants/g/grant.md");
+    assert!(!h.path("A").exists());
+
+    // A late save, still under the old name, lands in the new place.
+    let late = h.access.resolve(&old, "late.md").unwrap();
+    assert_eq!(late, h.path("drive/A").canonicalize().unwrap().join("late.md"));
+    h.access.open(&new).unwrap();
+    h.access.keep_only(Some(&new)).unwrap();
+    assert!(h.access.resolve(&old, "late.md").is_err());
+
+    // The choice was for one move only, and the new place is the one remembered.
+    assert!(h.access.move_vault(&new).is_err());
+    h.restart();
+    assert_eq!(h.access.last(None).unwrap().map(PathBuf::from), h.path("drive/A").canonicalize().ok().map(|p| dunce::simplified(&p).into()));
+    h.access.open(&new).unwrap();
+    assert!(h.access.open(&h.name("drive")).is_err());
+}
+
+#[test]
+fn a_refused_move_changes_nothing() {
+    let h = Home::new();
+    let root = h.pick("A");
+    assert!(h.access.plan_move(&h.name("B"), &h.path("outside")).is_err());
+    assert!(h.access.plan_move(&root, &h.path("A/grants")).is_err());
+    h.access.plan_move(&root, &h.path("outside")).unwrap();
+    // Something turns up there before the move starts.
+    h.put("outside/A/x.md", "mine");
+    assert!(h.access.move_vault(&root).unwrap_err().contains("already something"));
+    assert_eq!(h.read("outside/A/x.md"), "mine");
+    assert_eq!(h.access.resolve(&root, "x").unwrap(), h.path("A").canonicalize().unwrap().join("x"));
+}

@@ -4,11 +4,12 @@ use std::collections::HashMap;
 use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, RwLock, RwLockReadGuard};
 
 use serde::{Deserialize, Serialize};
 
 use super::Res;
+use crate::relocate;
 
 /// Where versions up to 0.10.3 remembered every folder and file ever picked (tauri-plugin-persisted-scope).
 pub(super) const OLD_LIST: &str = ".persisted-scope";
@@ -30,6 +31,21 @@ struct OpenFolder {
     real: PathBuf,
 }
 
+/// Where the user chose to move the vault.
+struct MoveTo {
+    root: String,
+    real: PathBuf,
+    /// The same place, as the web side will know it.
+    name: String,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Moved {
+    pub(super) to: String,
+    /// Files still in the old folder, because they changed during the move.
+    pub(super) left: usize,
+}
+
 #[derive(Default)]
 pub(super) struct Inner {
     /// Folders picked since launch, which may be opened.
@@ -38,6 +54,7 @@ pub(super) struct Inner {
     /// Files picked to import. Each is used once, then forgotten.
     pub(super) picked_files: HashMap<u32, PathBuf>,
     pub(super) watchers: HashMap<u32, (String, notify::RecommendedWatcher)>,
+    move_to: Option<MoveTo>,
     last_id: u32,
 }
 
@@ -50,6 +67,7 @@ impl Inner {
         self.open.retain(|o| Some(o.name.as_str()) == root);
         self.watchers.retain(|_, (name, _)| Some(name.as_str()) == root);
         self.picked_files.clear();
+        self.move_to = None;
     }
 }
 
@@ -57,6 +75,8 @@ pub struct Access {
     saved_file: PathBuf,
     old_list: PathBuf,
     pub(super) state: Mutex<Inner>,
+    /// Held for writing while the vault moves.
+    moving: RwLock<()>,
 }
 
 impl Access {
@@ -65,11 +85,18 @@ impl Access {
             saved_file: config_dir.join("folders.json"),
             old_list: data_dir.join(OLD_LIST),
             state: Mutex::default(),
+            moving: RwLock::default(),
         }
     }
 
     pub(super) fn state(&self) -> MutexGuard<'_, Inner> {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Keep the vault where it is until the returned guard is dropped. Every command holds one while it works, so
+    /// it waits while the vault is moving, and then works in the new place.
+    pub(super) fn hold_still(&self) -> RwLockReadGuard<'_, ()> {
+        self.moving.read().unwrap_or_else(|e| e.into_inner())
     }
 
     fn saved(&self) -> Vec<PathBuf> {
@@ -149,6 +176,39 @@ impl Access {
         state.close_all_but(None);
         state.picked_folders.clear();
         self.save(vec![])
+    }
+
+    /// Remember the folder the user picked to move the vault into. Returns where the vault will be.
+    pub(super) fn plan_move(&self, root: &str, picked: &Path) -> Res<String> {
+        let real = relocate::destination(&self.root(root)?, &picked.canonicalize().map_err(text)?)?;
+        let shown = dunce::simplified(picked);
+        let name = match real.file_name() {
+            // The picked folder itself, if it was empty and already had the vault's name.
+            _ if picked.canonicalize().is_ok_and(|p| p == real) => shown.to_path_buf(),
+            Some(vault) => shown.join(vault),
+            None => real.clone(),
+        };
+        let name = name.to_string_lossy().into_owned();
+        self.state().move_to = Some(MoveTo { root: root.into(), real, name: name.clone() });
+        Ok(name)
+    }
+
+    /// Move the vault to the place from `plan_move`, and remember it there. Until the app opens it under its new
+    /// name, the old name leads to the new place, so a late save isn't lost.
+    pub(super) fn move_vault(&self, root: &str) -> Res<Moved> {
+        let _nothing_else = self.moving.write().unwrap_or_else(|e| e.into_inner());
+        let from = self.root(root)?;
+        let to = {
+            let mut state = self.state();
+            // Windows won't rename a folder that's being watched.
+            state.watchers.retain(|_, (name, _)| name != root);
+            state.move_to.take().filter(|m| m.root == root).ok_or("Choose where to move your vault again.")?
+        };
+        let left = relocate::relocate(&from, &to.real, || self.save(vec![to.real.clone()]))?;
+        for o in self.state().open.iter_mut().filter(|o| o.name == root) {
+            o.real.clone_from(&to.real);
+        }
+        Ok(Moved { to: to.name, left })
     }
 
     pub(super) fn root(&self, root: &str) -> Res<PathBuf> {

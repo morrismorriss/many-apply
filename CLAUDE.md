@@ -24,6 +24,7 @@ src/
 src-tauri/            Rust shell
   src/lib.rs          commands: keychain, opening links, fetching feeds
   src/vault.rs        file commands; vault/access.rs decides what can be reached, vault/dialogs.rs has the file dialogs. Only the open vault and files just picked can be reached: keep it that way
+  src/relocate.rs     moving the vault's folder; the same file is in Many Produce
   src/linux_graphics.rs   blank-window workaround for Linux with NVIDIA graphics
   src/bridge.rs       local listener for the browser extension (127.0.0.1:47321, needs a pairing code)
   capabilities/       what the web side is allowed to do

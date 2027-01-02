@@ -19,6 +19,7 @@ export function SettingsScreen({ initialTab = "settings" }: { initialTab?: "sett
   const openVault = useStore((st) => st.openVault);
   const openDemo = useStore((st) => st.openDemo);
   const closeVault = useStore((st) => st.closeVault);
+  const moveVault = useStore((st) => st.moveVault);
   const toast = useStore((st) => st.toast);
   const [tab, setTab] = useSynced<"settings" | "import">(initialTab);
   const set = (fn: (x: Settings) => Settings) => void update(fn);
@@ -50,8 +51,13 @@ export function SettingsScreen({ initialTab = "settings" }: { initialTab?: "sett
         <div className="row">
           <code className="grow ellipsis" style={{ padding: "6px 10px" }}>{fs.root}</code>
           {isTauri && (
+            <button className="btn" onClick={() => void moveVault()}>
+              Move folder…
+            </button>
+          )}
+          {isTauri && (
             <button className="btn" onClick={async () => openVault(await pickFolder())}>
-              Change folder…
+              Use a different folder…
             </button>
           )}
           {fs.kind === "memory" && (

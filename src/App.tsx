@@ -6,6 +6,7 @@ import { Sidebar } from "./components/Sidebar";
 import { Drawer } from "./components/Drawer";
 import { DialogHost } from "./components/dialogs";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { Modal } from "./components/ui";
 import { Dashboard } from "./screens/Dashboard";
 import { Research } from "./screens/Research";
 import { Pipeline } from "./screens/Pipeline";
@@ -54,6 +55,7 @@ export default function App() {
   const drawerKey = useStore((s) => s.drawerKey);
   const pinned = useStore((s) => s.drawerPinned);
   const loading = useStore((s) => s.loading);
+  const moving = useStore((s) => s.moving);
   const toasts = useStore((s) => s.toasts);
   const dismiss = useStore((s) => s.dismissToast);
 
@@ -137,6 +139,11 @@ export default function App() {
         </ErrorBoundary>
       )}
       <DialogHost />
+      {moving && (
+        <Modal title="Moving your vault…" onClose={() => {}}>
+          <p className="soft" role="status" style={{ margin: 0 }}>It's going to {moving}. A big vault can take a few minutes. Keep Many Apply open.</p>
+        </Modal>
+      )}
       <div className="toasts" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className={`toast ${t.tone ?? ""}`}>

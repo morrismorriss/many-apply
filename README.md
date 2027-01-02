@@ -56,7 +56,7 @@ On first launch, choose a folder for your vault (an empty folder is fine), or ex
 | Clients | For freelance grant writers. A client switcher at the top of the sidebar filters every screen. Profiles, per-client budget templates and Todoist projects, and "Share client folder" as a zip. |
 | Reports | Year in review (with a copyable summary), requested vs. awarded by year, win rate by type and funder type, funding by funder, a deadline heatmap, average days to decision, individual giving (retention, new vs. returning donors, top donors) and document readiness (which standard documents each client is missing or about to lose). Show or hide each report. Filter by year, tag, project and client. CSV export. |
 | Import | A plain-language guide next to a CSV importer for Notion, Google Sheets, Excel and Airtable exports: column matching, status matching, preview with warnings and duplicate detection, saved mappings, one-click undo. Export everything back to CSV. |
-| Settings | Vault folder, themes (light, dark, pink, build your own), chart and status colors (palettes, or pick each one), Todoist token (kept in the OS keychain), prep-task template, backup to zip, browser extension (Chrome and Firefox) download and pairing. |
+| Settings | Vault folder (move it somewhere else on the computer, such as in or out of Google Drive, or use a different one), themes (light, dark, pink, build your own), chart and status colors (palettes, or pick each one), Todoist token (kept in the OS keychain), prep-task template, backup to zip, browser extension (Chrome and Firefox) download and pairing. |
 
 ## Screenshots
 
