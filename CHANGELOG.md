@@ -1,44 +1,44 @@
 # Changelog
 
-What's new in Many Apply, newest version first. Each section becomes the notes on that version's download page.
+What's new in Many Apply, newest version first. Dates are the day each version came out.
 
-## Unreleased
+## [Unreleased]
 
 ### Changed
 
 - Settings has more space below the Settings and Import toggle.
+- This changelog is easier to read: bigger versions start with a one-line summary, long entries are shorter, and release dates are corrected.
 
-## 0.10.4 (2027-01-01)
+## [0.10.4] - 2026-12-31
 
 ### Changed
 
-- If your vault folder is missing, for example on a drive that isn't connected, the app says so. It could make a new, empty vault in its place before.
+- If your vault folder is missing, for example on a drive that isn't connected, the app says so. Before, it could make a new, empty vault in its place.
 
 ### Security
 
-- Many Apply can now only reach the vault that's open. It used to keep access to every vault, imported file and saved export you'd ever picked, even after a restart. Switching or closing a vault ends access to it, and a file you import or export is used once and then forgotten. Your current vault should open as usual after updating. If the app asks you to choose it again, nothing in it has changed.
+- Many Apply can now only reach the vault that's open, and a file you import or export only once. It used to keep access to everything you'd ever picked.
+- Your vault should open as usual after updating. If the app asks you to choose it again, nothing in it has changed.
 
-## 0.10.3 (2026-12-31)
+## [0.10.3] - 2026-12-31
+
+Fixes for losing edits made outside the app, such as in Obsidian.
 
 ### Added
 
 - This changelog. New releases now show what changed, above the install steps.
 
-### Changed
-
-- Behind the scenes: every change to the app now goes through extra automatic checks for mistakes. Nothing looks or works differently.
-
 ### Fixed
 
-- On Linux with NVIDIA graphics, the app could open to a blank or flickering window. The README explains how to turn the fix off.
-- Opening a draft in Many Apply could undo edits you'd made to it elsewhere, such as in Obsidian or on another computer. The editor now picks up those edits. If you've typed here too, both versions are kept. Budgets, CVs and submitted text work the same way.
-- A draft or budget that can't be read says so. It used to open blank, and could then replace the real one.
-- Notes on Library answers, work samples and documents could show old text after a small edit elsewhere, then save it over the new text.
-- Editing an application, client, funder, donor, Library answer, work sample or document could undo a change made to the same file elsewhere moments before. Both changes are now kept. If you changed the same field in both places, your change in the app is saved and the other version goes in the vault's trash folder.
+- Linux: a workaround for the blank or flickering window on computers with NVIDIA graphics. The README explains how to turn it off.
+- Opening a draft no longer undoes edits you made to it elsewhere, such as in Obsidian or on another computer. If you've typed in both places, both versions are kept. Budgets, CVs and submitted text work the same way.
+- A draft or budget that can't be read now says so. It used to open blank, and could then replace the real one.
+- Notes on Library answers, work samples and documents no longer show old text after an edit elsewhere, or save it over the new text.
+- Editing an application, client, funder, donor or anything in the Library no longer undoes a change made to the same file elsewhere moments before. Both changes are kept. If you changed the same field in both places, the app's version is saved and the other goes in the vault's trash folder.
 - Changes made elsewhere right after you saved something in the app now show up. They used to be missed until the next change.
-- Typing something that isn't a number into an amount saved 0 or cleared it. The old amount now stays. You can also type 5k for 5,000.
+- Typing something that isn't a number into an amount keeps the old amount. It used to save 0 or clear it. You can also type 5k for 5,000.
 
-## 0.10.2 (2026-12-26)
+## [0.10.2] - 2026-12-27
 
 ### Changed
 
@@ -47,10 +47,12 @@ What's new in Many Apply, newest version first. Each section becomes the notes o
 
 ### Fixed
 
-- Editing a deadline could leave you with two copies of the same application.
-- The Import screen was cut off on the right.
+- Editing a deadline no longer leaves you with two copies of the same application.
+- The Import screen is no longer cut off on the right.
 
-## 0.10.1 (2026-12-26)
+## [0.10.1] - 2026-12-26
+
+Applications that repeat every year. Not released on its own: these changes came out with 0.10.2.
 
 ### Added
 
@@ -61,25 +63,27 @@ What's new in Many Apply, newest version first. Each section becomes the notes o
 
 - Import moved from the sidebar into Settings.
 
-## 0.10.0 (2026-12-23)
+## [0.10.0] - 2026-12-23
 
 ### Added
 
 - Marking an application as submitted completes its linked Todoist tasks. If some can't be completed, the app tells you how many.
 
-## 0.9.2 (2026-12-15)
+## [0.9.2] - 2026-12-15
 
 ### Changed
 
 - New app icon that matches Many Write and Many Produce.
 
-## 0.9.1 (2026-11-25)
+## [0.9.1] - 2026-11-25
 
 ### Added
 
 - The browser extension works in Firefox as well as Chrome.
 
-## 0.9.0 (2026-11-23)
+## [0.9.0] - 2026-11-23
+
+Safer files and a more private browser extension.
 
 ### Added
 
@@ -90,7 +94,7 @@ What's new in Many Apply, newest version first. Each section becomes the notes o
 
 - Applications created already in Planning now get their Todoist tasks.
 - Dates that aren't real dates no longer break the calendar, Dashboard timeline or Todoist tasks.
-- A crash in the import history.
+- The import history no longer crashes.
 - Importing donors keeps their existing gifts and touchpoints when rows are merged.
 
 ### Security
@@ -99,7 +103,7 @@ What's new in Many Apply, newest version first. Each section becomes the notes o
 - The extension's pairing code is kept in your computer's keychain.
 - Anything the browser extension sends is checked before it's saved.
 
-## 0.8.0 (2026-11-22)
+## [0.8.0] - 2026-11-22
 
 ### Added
 
@@ -110,7 +114,9 @@ What's new in Many Apply, newest version first. Each section becomes the notes o
 
 - Saving an opportunity for several clients makes one shared application instead of a copy for each.
 
-## 0.7.0 (2026-11-22)
+## [0.7.0] - 2026-11-22
+
+Opportunities for several clients, and funder contacts.
 
 ### Added
 
@@ -120,9 +126,9 @@ What's new in Many Apply, newest version first. Each section becomes the notes o
 
 ### Fixed
 
-- Downloading the browser extension from Settings failed in the desktop app.
+- Downloading the browser extension from Settings now works in the desktop app.
 
-## 0.6.0 (2026-11-22)
+## [0.6.0] - 2026-11-22
 
 ### Added
 
@@ -130,7 +136,7 @@ What's new in Many Apply, newest version first. Each section becomes the notes o
 - Donor imports can be undone later, from Import → Past imports.
 - A donor can give to you and to any of your clients, with each gift marked for one of them.
 
-## 0.5.1 (2026-11-22)
+## [0.5.1] - 2026-11-22
 
 ### Added
 
@@ -141,7 +147,9 @@ What's new in Many Apply, newest version first. Each section becomes the notes o
 - Opportunity feeds open as a full page, with longer previews. Items older than 60 days or past their deadline drop off.
 - Clients moved up the sidebar, under Dashboard, and the sidebar is evenly spaced.
 
-## 0.5.0 (2026-11-22)
+## [0.5.0] - 2026-11-22
+
+CVs that fill themselves in, Library budgets and donor exports. Includes 0.4.1, which was not released on its own.
 
 ### Added
 
@@ -165,7 +173,9 @@ What's new in Many Apply, newest version first. Each section becomes the notes o
 - CSV exports can't run as formulas when opened in a spreadsheet.
 - Feeds over 5 MB are refused.
 
-## 0.4.0 (2026-11-22)
+## [0.4.0] - 2026-11-22
+
+A CV builder, attachments for applications and new reports.
 
 ### Added
 
@@ -182,10 +192,12 @@ What's new in Many Apply, newest version first. Each section becomes the notes o
 
 ### Fixed
 
-- Menus were cut off inside panels.
-- Clicking "Save to Research" more than once saved duplicates.
+- Menus are no longer cut off inside panels.
+- Clicking "Save to Research" more than once no longer saves duplicates.
 
-## 0.3.0 (2026-11-22)
+## [0.3.0] - 2026-11-22
+
+Work samples, documents and opportunity feeds.
 
 ### Added
 
@@ -199,7 +211,9 @@ What's new in Many Apply, newest version first. Each section becomes the notes o
 
 - "501(c)(3)" no longer shows as "501©(3)".
 
-## 0.2.0 (2026-11-22)
+## [0.2.0] - 2026-11-22
+
+Donors, time tracking and safer imports.
 
 ### Added
 
@@ -214,20 +228,22 @@ What's new in Many Apply, newest version first. Each section becomes the notes o
 
 ### Fixed
 
-- Dragging a CSV onto the import screen didn't work.
+- Dragging a CSV onto the import screen now works.
 
-## 0.1.1 (2026-11-22)
+## [0.1.1] - 2026-11-22
 
 ### Fixed
 
-- Choosing a vault folder didn't work in the desktop app.
+- Choosing a vault folder now works in the desktop app.
 - If a folder can't be opened, you see why, and your previous vault stays open.
 
-## 0.1.0 (2026-11-22)
+## [0.1.0] - 2026-11-22
+
+The first version.
 
 ### Added
 
-- The first version: research, track and write grant applications in a folder of plain files on your computer.
+- Research, track and write grant applications in a folder of plain files on your computer.
 - Dashboard, Research, Pipeline, Calendar, Library, Funders, Clients and Reports.
 - A draft editor with word and character limits, and a budget builder.
 - CSV import with a preview and undo.

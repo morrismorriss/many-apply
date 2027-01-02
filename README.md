@@ -11,7 +11,7 @@ A free desktop app for individual artists and solo grant writers to research, tr
 
 ## Install
 
-Download the latest build from [Releases](../../releases). v1 builds are unsigned, so your computer will warn you the first time:
+Download the latest build from [Releases](../../releases). See [what's new](CHANGELOG.md). v1 builds are unsigned, so your computer will warn you the first time:
 
 - **Mac:** open the `.dmg`, drag Many Apply to Applications, then **right-click the app → Open → Open**. You only do this once.
 - **Windows:** run the `.msi` or `.exe`. If SmartScreen appears, click **More info → Run anyway**.
