@@ -117,7 +117,7 @@ pub fn run() {
             bridge::bridge_set_clients,
             bridge::bridge_status,
             vault::vault_last,
-            vault::vault_pick,
+            vault::dialogs::vault_pick,
             vault::vault_open,
             vault::vault_keep_only,
             vault::vault_forget,
@@ -130,12 +130,12 @@ pub fn run() {
             vault::vault_write,
             vault::vault_watch,
             vault::vault_unwatch,
-            vault::vault_import,
+            vault::dialogs::vault_import,
             vault::open_file,
-            vault::pick_text,
-            vault::pick_files,
-            vault::read_picked,
-            vault::export_file
+            vault::dialogs::pick_text,
+            vault::dialogs::pick_files,
+            vault::dialogs::read_picked,
+            vault::dialogs::export_file
         ])
         .run(tauri::generate_context!())
         .expect("error while running Many Apply");

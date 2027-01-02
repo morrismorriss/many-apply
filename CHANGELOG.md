@@ -4,6 +4,10 @@ What's new in Many Apply, newest version first. Each section becomes the notes o
 
 ## Unreleased
 
+### Changed
+
+- Behind the scenes: the largest code files are now split into smaller ones. Nothing looks or works differently.
+
 ## 0.10.4 (2027-01-01)
 
 ### Changed

@@ -184,8 +184,8 @@ src/
   lib/          vault format, parsing, stats, CSV import, budget, Todoist, pattern matching
   lib/fs/       one filesystem interface, with Tauri and in-memory (browser preview) backends
   components/   drawer, cards, tables, inline editors
-  screens/      one file per screen
-  store.ts      app state (zustand)
+  screens/      one file per screen, with a folder for the parts of a big one
+  store.ts      app state (zustand), with its actions in store/
 src-tauri/      Rust shell: file access (only your vault), keychain, opening links, the extension listener
 extension/      Browser extension (Chrome and Firefox, one Manifest V3 source)
 tests/          unit tests

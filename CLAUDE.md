@@ -10,18 +10,20 @@ The README describes every screen. [docs/vault-format.md](docs/vault-format.md) 
 src/
   main.tsx, App.tsx   startup, routing between screens, the drawer
   store.ts            app state and actions (zustand); screens change the vault through here
+  store/              the actions behind store.ts, grouped by what they change; types.ts has the state
   lib/                logic with no UI: vault files, parsing, stats, CSV import, budgets, CV, Todoist, feeds
-  lib/vault.ts        reads and writes the vault
+  lib/vault.ts        reads and writes the vault; the code is in lib/vault/, and everything imports it from vault.ts
   lib/guard.ts        merges a save with changes made to the same file outside the app (merge.ts)
   lib/fs/             one filesystem interface: tauri.ts (desktop, through vault.rs) and memory.ts (browser preview and tests)
   lib/platform.ts     desktop-only things (dialogs, keychain, links), with browser fallbacks
-  components/         drawers, tables, inline editors; shared controls are in ui.tsx
+  components/         drawers, tables, inline editors; shared controls are in ui/, imported from ui.tsx
+                      grant/ has the sections of the application drawer
                       useTextFile.ts opens a file for editing without losing changes made elsewhere: use it for any new editor
-  screens/            one file per screen
+  screens/            one file per screen; a big screen keeps its parts in a folder of the same name
   styles/app.css      all styles, with themes as CSS variables
 src-tauri/            Rust shell
   src/lib.rs          commands: keychain, opening links, fetching feeds
-  src/vault.rs        all file access and file dialogs. Only the open vault and files just picked can be reached: keep it that way
+  src/vault.rs        file commands; vault/access.rs decides what can be reached, vault/dialogs.rs has the file dialogs. Only the open vault and files just picked can be reached: keep it that way
   src/linux_graphics.rs   blank-window workaround for Linux with NVIDIA graphics
   src/bridge.rs       local listener for the browser extension (127.0.0.1:47321, needs a pairing code)
   capabilities/       what the web side is allowed to do

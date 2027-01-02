@@ -1,3 +1,5 @@
+use super::access::OLD_LIST;
+use super::dialogs::decode;
 use super::*;
 use tempfile::TempDir;
 
