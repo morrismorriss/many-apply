@@ -1,3 +1,4 @@
+import { confirmAction } from "../components/dialogs";
 import type { VaultFS } from "../lib/fs/types";
 import { MemoryFS } from "../lib/fs/memory";
 import { TauriFS, keepOnly } from "../lib/fs/tauri";
@@ -89,6 +90,40 @@ export function vaultActions(set: SetState, get: GetState, { folderAliases, writ
       setPref("vault", null);
       void forgetVaults().catch((e) => console.warn("Couldn't forget the vault:", errorText(e)));
       set({ fs: null, data: null, drawer: null, route: { screen: "dashboard" } });
+    },
+    async moveVault() {
+      const fs = get().fs;
+      if (!(fs instanceof TauriFS)) return;
+      // Anything open in the drawer is saved as it closes.
+      get().closeDrawer();
+      let moved: { to: string; left: number };
+      try {
+        const to = await fs.pickMove();
+        if (!to) return;
+        const ok = await confirmAction(
+          "Move your vault?",
+          `It will be in ${to}. Close any of its files you have open in other apps first. To another drive, every file is checked before the old folder is removed.`,
+          { okLabel: "Move" },
+        );
+        if (!ok || get().fs !== fs) return;
+        set({ moving: to });
+        moved = await fs.move();
+      } catch (e) {
+        // The desktop side stops watching the folder before it tries.
+        if (get().moving) {
+          await attach(new TauriFS(fs.root));
+          set({ moving: null, route: { screen: "settings" } });
+        }
+        get().toast(`Your vault wasn't moved. ${errorText(e)}`, "error");
+        return;
+      }
+      setPref("vault", moved.to);
+      const opened = await attach(new TauriFS(moved.to));
+      set({ moving: null, route: { screen: "settings" } });
+      if (!opened) get().toast(`Your vault is now in ${moved.to}, but it didn't open. Restart Many Apply.`, "error");
+      else if (moved.left)
+        get().toast(`Your vault is now in ${moved.to}. ${moved.left === 1 ? "1 file" : `${moved.left} files`} changed during the move or couldn't be removed, so the old folder is still there: ${fs.root}`, "warn", { label: "OK", run: () => {} });
+      else get().toast(`Your vault is now in ${moved.to}.`, "ok");
     },
     async reload() {
       const fs = get().fs;

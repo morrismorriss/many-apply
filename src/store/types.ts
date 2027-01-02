@@ -42,6 +42,8 @@ export interface State {
   data: VaultData | null;
   loading: boolean;
   error: string | null;
+  /** Where the vault is being moved to, while it's moving. */
+  moving: string | null;
   route: Route;
   drawer: DrawerTarget | null;
   /** Bumped when a different target is opened, so a folder rename does not remount the drawer. */
@@ -59,6 +61,8 @@ export interface State {
   openVault(path: string | null): Promise<void>;
   openDemo(reset?: boolean): Promise<void>;
   closeVault(): void;
+  /** Let the user choose a new place for the vault's folder, and move it there. */
+  moveVault(): Promise<void>;
   reload(): Promise<void>;
   go(route: Route): void;
   openDrawer(t: DrawerTarget): void;

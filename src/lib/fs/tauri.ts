@@ -24,6 +24,15 @@ export class TauriFS implements VaultFS {
     await invoke("vault_import", { root: this.root, id, to });
   }
 
+  /** Choose a folder to move the vault into. Returns where the vault will be, or null if cancelled. */
+  async pickMove() {
+    return invoke<string | null>("vault_pick_move", { root: this.root });
+  }
+  /** Move the vault to the place just picked. `left` counts files that changed during the move and stayed behind. */
+  async move() {
+    return invoke<{ to: string; left: number }>("vault_move", { root: this.root });
+  }
+
   async readText(p: string) {
     return new TextDecoder().decode(await this.readBytes(p));
   }

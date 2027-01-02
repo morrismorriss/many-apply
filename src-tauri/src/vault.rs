@@ -18,7 +18,7 @@ use serde::Serialize;
 use tauri::ipc::{Channel, InvokeBody, Request, Response};
 use tauri::{AppHandle, State};
 
-pub use access::Access;
+pub use access::{Access, Moved};
 use access::{make_parent, text};
 
 type Res<T> = Result<T, String>;
@@ -37,17 +37,26 @@ pub fn vault_last(access: State<'_, Access>, last: Option<String>) -> Res<Option
 
 #[tauri::command(async)]
 pub fn vault_open(access: State<'_, Access>, root: String) -> Res<()> {
+    let _still = access.hold_still();
     access.open(&root)
 }
 
 #[tauri::command(async)]
 pub fn vault_keep_only(access: State<'_, Access>, root: Option<String>) -> Res<()> {
+    let _still = access.hold_still();
     access.keep_only(root.as_deref())
 }
 
 #[tauri::command(async)]
 pub fn vault_forget(access: State<'_, Access>) -> Res<()> {
+    let _still = access.hold_still();
     access.forget_all()
+}
+
+/// Move the vault to the folder picked with `vault_pick_move`.
+#[tauri::command(async)]
+pub fn vault_move(access: State<'_, Access>, root: String) -> Res<Moved> {
+    access.move_vault(&root)
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -61,6 +70,7 @@ pub struct Entry {
 /// Everything under a folder. Links are listed but not followed.
 #[tauri::command(async)]
 pub fn vault_list(access: State<'_, Access>, root: String, dir: String) -> Res<Vec<Entry>> {
+    let _still = access.hold_still();
     list(&access.resolve(&root, &dir)?, &dir)
 }
 
@@ -91,21 +101,25 @@ fn list(at: &Path, dir: &str) -> Res<Vec<Entry>> {
 
 #[tauri::command(async)]
 pub fn vault_read(access: State<'_, Access>, root: String, path: String) -> Res<Response> {
+    let _still = access.hold_still();
     fs::read(access.resolve(&root, &path)?).map(Response::new).map_err(text)
 }
 
 #[tauri::command(async)]
 pub fn vault_exists(access: State<'_, Access>, root: String, path: String) -> Res<bool> {
+    let _still = access.hold_still();
     Ok(access.resolve(&root, &path)?.exists())
 }
 
 #[tauri::command(async)]
 pub fn vault_mkdir(access: State<'_, Access>, root: String, path: String) -> Res<()> {
+    let _still = access.hold_still();
     fs::create_dir_all(access.resolve(&root, &path)?).map_err(text)
 }
 
 #[tauri::command(async)]
 pub fn vault_rename(access: State<'_, Access>, root: String, from: String, to: String) -> Res<()> {
+    let _still = access.hold_still();
     let (from, to) = (access.resolve_entry(&root, &from)?, access.resolve_entry(&root, &to)?);
     make_parent(&to)?;
     fs::rename(from, to).map_err(text)
@@ -113,6 +127,7 @@ pub fn vault_rename(access: State<'_, Access>, root: String, from: String, to: S
 
 #[tauri::command(async)]
 pub fn vault_remove(access: State<'_, Access>, root: String, path: String) -> Res<()> {
+    let _still = access.hold_still();
     let p = access.resolve_entry(&root, &path)?;
     let is_dir = fs::symlink_metadata(&p).map_err(text)?.is_dir();
     if is_dir { fs::remove_dir_all(p) } else { fs::remove_file(p) }.map_err(text)
@@ -134,6 +149,7 @@ fn body<'a>(request: &'a Request<'_>) -> Res<std::borrow::Cow<'a, [u8]>> {
 /// The contents are the request body; `root` and `path` are headers, percent-encoded.
 #[tauri::command(async)]
 pub fn vault_write(access: State<'_, Access>, request: Request<'_>) -> Res<()> {
+    let _still = access.hold_still();
     let p = access.resolve(&header(&request, "root")?, &header(&request, "path")?)?;
     let bytes = body(&request)?;
     make_parent(&p)?;
@@ -159,6 +175,7 @@ fn openable(p: &Path) -> bool {
 #[tauri::command(async)]
 pub fn open_file(app: AppHandle, access: State<'_, Access>, root: String, path: String) -> Res<()> {
     use tauri_plugin_opener::OpenerExt;
+    let _still = access.hold_still();
     // The real file, so a link named .pdf can't launch something else.
     let p = access.resolve(&root, &path)?;
     if !openable(&p) {
@@ -173,6 +190,7 @@ pub fn open_file(app: AppHandle, access: State<'_, Access>, root: String, path: 
 /// Tell the web side about changes in the vault, by vault path, a batch at a time. Returns an id for `vault_unwatch`.
 #[tauri::command(async)]
 pub fn vault_watch(access: State<'_, Access>, root: String, on_change: Channel<Vec<String>>) -> Res<u32> {
+    let _still = access.hold_still();
     let real = access.root(&root)?;
     let (send, changes) = mpsc::channel::<PathBuf>();
     let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {

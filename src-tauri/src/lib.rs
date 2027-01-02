@@ -9,6 +9,7 @@
 mod bridge;
 #[cfg(target_os = "linux")]
 mod linux_graphics;
+mod relocate;
 mod vault;
 
 use tauri::Manager;
@@ -118,6 +119,8 @@ pub fn run() {
             bridge::bridge_status,
             vault::vault_last,
             vault::dialogs::vault_pick,
+            vault::dialogs::vault_pick_move,
+            vault::vault_move,
             vault::vault_open,
             vault::vault_keep_only,
             vault::vault_forget,
