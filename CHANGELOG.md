@@ -4,6 +4,10 @@ What's new in Many Apply, newest version first. Each section becomes the notes o
 
 ## Unreleased
 
+### Changed
+
+- Settings has more space below the Settings and Import toggle.
+
 ## 0.10.4 (2027-01-01)
 
 ### Changed
