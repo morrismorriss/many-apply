@@ -28,18 +28,18 @@ export function SettingsScreen({ initialTab = "settings" }: { initialTab?: "sett
       <div className="page-head">
         <h1>Settings</h1>
       </div>
-      <div className="seg" role="tablist" aria-label="Settings">
-        <button role="tab" aria-selected={tab === "settings"} className={tab === "settings" ? "on" : ""} onClick={() => setTab("settings")}>
-          Settings
-        </button>
-        <button role="tab" aria-selected={tab === "import"} className={tab === "import" ? "on" : ""} onClick={() => setTab("import")}>
-          Import
-        </button>
+      <div style={{ marginBottom: 24 }}>
+        <div className="seg" role="tablist" aria-label="Settings">
+          <button role="tab" aria-selected={tab === "settings"} className={tab === "settings" ? "on" : ""} onClick={() => setTab("settings")}>
+            Settings
+          </button>
+          <button role="tab" aria-selected={tab === "import"} className={tab === "import" ? "on" : ""} onClick={() => setTab("import")}>
+            Import
+          </button>
+        </div>
       </div>
       {tab === "import" ? (
-        <div style={{ marginTop: 14 }}>
-          <ImportScreen />
-        </div>
+        <ImportScreen />
       ) : (
         <>
 
