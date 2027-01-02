@@ -67,7 +67,7 @@ TypeScript stays on version 6 until typescript-eslint supports 7. Fix what the l
 ## Releasing
 
 1. Set the same version in `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and `src-tauri/tauri.conf.json`.
-2. In CHANGELOG.md, rename "Unreleased" to `## 1.2.3 (YYYY-MM-DD)` and add a new empty "Unreleased" above it.
+2. In CHANGELOG.md, rename "Unreleased" to `## [1.2.3] - YYYY-MM-DD` and add a new empty "Unreleased" above it. If it has more than three entries, start it with a one-sentence summary.
 3. Pushing the tag `v1.2.3` builds the installers into a draft GitHub Release. Its notes are that changelog section plus `.github/release-install-notes.md`; a tag with no section stops the release. Preview them with `node scripts/release-notes.mjs 1.2.3`.
 
 Only tag or publish when asked.
