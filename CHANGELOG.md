@@ -8,6 +8,7 @@ What's new in Many Apply, newest version first. Dates are the day each version c
 
 - Settings has more space below the Settings and Import toggle.
 - This changelog is easier to read: bigger versions start with a one-line summary, long entries are shorter, and release dates are corrected.
+- Behind the scenes: the largest code files are now split into smaller ones. Nothing looks or works differently.
 
 ## [0.10.4] - 2026-12-31
 
